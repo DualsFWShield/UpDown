@@ -3,7 +3,7 @@
  * Gestion du cache hors-ligne et mise à jour forcée instantanée
  */
 
-const SW_VERSION = '2.2.1';
+const SW_VERSION = '2.2.2';
 const CACHE_NAME = `updown-cache-v${SW_VERSION}`;
 
 const ASSETS_TO_CACHE = [

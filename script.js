@@ -1670,15 +1670,31 @@ document.addEventListener('DOMContentLoaded', () => {
         pdf.setFillColor(99, 102, 241); // Indigo accent bar
         pdf.rect(0, 64, pageWidth, 4, 'F');
 
+        // Logo SVG incorporé dans le PDF
+        const logoImgEl = document.querySelector('.brand-logo-img');
+        let logoDataUrl = null;
+        if (logoImgEl && logoImgEl.complete) {
+            try {
+                const offCanvas = document.createElement('canvas');
+                offCanvas.width = 128;
+                offCanvas.height = 128;
+                const offCtx = offCanvas.getContext('2d');
+                offCtx.drawImage(logoImgEl, 0, 0, 128, 128);
+                logoDataUrl = offCanvas.toDataURL('image/png');
+                pdf.addImage(logoDataUrl, 'PNG', margin, 14, 40, 40);
+            } catch (e) {}
+        }
+
+        const titleOffsetX = logoDataUrl ? 20 : 0;
         pdf.setTextColor(255, 255, 255);
-        pdf.setFontSize(18);
+        pdf.setFontSize(17);
         pdf.setFont('helvetica', 'bold');
-        pdf.text("UPDOWN (ESCALIER) — RAPPORT OFFICIEL", pageWidth / 2, 34, { align: 'center' });
+        pdf.text("UPDOWN (ESCALIER) — RAPPORT OFFICIEL", (pageWidth + titleOffsetX) / 2, 34, { align: 'center' });
 
         pdf.setFontSize(9);
         pdf.setFont('helvetica', 'normal');
         pdf.setTextColor(148, 163, 184); // Slate 400
-        pdf.text("Feuille d'arbitrage officiel et analyse de performance de match", pageWidth / 2, 50, { align: 'center' });
+        pdf.text("Feuille d'arbitrage officiel et analyse de performance de match", (pageWidth + titleOffsetX) / 2, 50, { align: 'center' });
 
         currentY = 82;
 
@@ -1836,10 +1852,15 @@ document.addEventListener('DOMContentLoaded', () => {
         pdf.setFillColor(99, 102, 241);
         pdf.rect(0, 36, pageWidth, 2.5, 'F');
 
+        if (logoDataUrl) {
+            pdf.addImage(logoDataUrl, 'PNG', pageMargin, 7, 24, 24);
+        }
+
+        const page2TitleOffset = logoDataUrl ? 12 : 0;
         pdf.setTextColor(255, 255, 255);
         pdf.setFontSize(12);
         pdf.setFont('helvetica', 'bold');
-        pdf.text("FEUILLE DE MARQUE OFFICIELLE (MANCHE PAR MANCHE)", pageWidth / 2, 23, { align: 'center' });
+        pdf.text("FEUILLE DE MARQUE OFFICIELLE (MANCHE PAR MANCHE)", (pageWidth + page2TitleOffset) / 2, 23, { align: 'center' });
 
         currentY = 48;
 

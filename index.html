@@ -37,7 +37,7 @@
         <header class="app-header">
             <div class="brand-section" id="brand-home-btn" title="Réinitialiser l'affichage">
                 <div class="brand-icon-wrapper">
-                    <i class="fas fa-layer-group"></i>
+                    <img src="icon.svg" alt="UpDown" class="brand-logo-img">
                 </div>
                 <div class="brand-titles">
                     <h1 id="main-title">UpDown <span class="badge badge-primary">Escalier</span></h1>
@@ -106,6 +106,9 @@
             </div>
 
             <div class="setup-hero">
+                <div style="width: 58px; height: 58px; margin: 0 auto 12px; filter: drop-shadow(0 6px 14px var(--primary-glow));">
+                    <img src="icon.svg" alt="UpDown Logo" style="width: 100%; height: 100%; object-fit: contain;">
+                </div>
                 <h2 id="setup-title">Nouvelle Partie</h2>
                 <p>Configurez la table de jeu et préparez les joueurs</p>
             </div>
@@ -459,7 +462,10 @@
     <div id="rules-modal" class="modal-overlay">
         <div class="modal-card">
             <div class="modal-header">
-                <h3><i class="fas fa-book-open" style="color: var(--primary);"></i> Règles du Jeu UpDown</h3>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <img src="icon.svg" alt="UpDown" style="width: 28px; height: 28px; border-radius: 6px; box-shadow: 0 2px 8px var(--primary-glow);">
+                    <h3 style="margin: 0;">Règles du Jeu UpDown</h3>
+                </div>
                 <button class="btn btn-ghost btn-icon close-modal-btn" data-modal="rules-modal"><i class="fas fa-times"></i></button>
             </div>
             <div class="modal-body">

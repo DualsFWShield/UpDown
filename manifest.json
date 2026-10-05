@@ -1,0 +1,32 @@
+{
+  "name": "UpDown - Compteur de Points Escalier",
+  "short_name": "UpDown",
+  "description": "Compteur de points professionnel et moderne pour le jeu de cartes de l'Escalier (UpDown).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090d16",
+  "theme_color": "#6366f1",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["games", "utilities"],
+  "shortcuts": [
+    {
+      "name": "Nouvelle Partie",
+      "url": "./index.html",
+      "description": "Démarrer une nouvelle feuille de match"
+    },
+    {
+      "name": "Règles du Jeu",
+      "url": "./rules.html",
+      "description": "Consulter les règles complètes"
+    }
+  ]
+}

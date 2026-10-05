@@ -1,108 +1,95 @@
-# Escalier Counter
+# UpDown (Escalier) - Compteur de Points Professionnel
 
-Escalier Counter is a web-based application to manage and track scores for the card game "Escalier" (UpDown). It provides an intuitive interface for entering bids, tricks, and automatically calculates scores, including advanced rules like optional abandons and direction changes.
+**UpDown** (aussi connu sous le nom du jeu de cartes de l'**Escalier**) est une application web moderne et élégante conçue pour gérer, arbitrer et enregistrer les scores des parties de cartes en temps réel.
 
-## Features
+Dotée d'une interface utilisateur premium (thèmes clair/sombre, glassmorphism, micro-animations, graphiques interactifs et export PDF haute fidélité), elle prend en charge l'ensemble des règles officielles, y compris les annonces, les levées, les abandons par phase, les inversions de sens payantes et les bonus de perfection.
 
-- **Dynamic Player Setup**: Supports 3 to 6 players with customizable names.
-- **Configurable Abandons**: Choose the number of allowed abandons per player (0, 1, 3, or 5 for ascent/descent), or disable them entirely.
-- **Bonus Option**: Activate the special "perfection bonus" for players who abandon 10 rounds and succeed most of their contracts.
-- **Direction Change**: Players can reverse the distribution direction (clockwise/counter-clockwise) by spending abandons, with a single reversal allowed per round.
-- **Strict Rule Enforcement**: The app ensures only one player can abandon per round, and never allows fewer than two active players in a round. Only one direction change per round is possible.
-- **Undo Last Round**: Cancel and correct the last round, restoring all scores, abandon counts, and direction.
-- **Score Tracking**: Automatically calculates scores based on bids and tricks, including all penalties and bonuses.
-- **Game State Persistence**: Save and resume games using local storage.
-- **PDF Export**: Generate a detailed game summary in PDF format, including tables and charts.
-- **Charts**: Visualize score evolution and contract performance.
-- **Dark Mode**: Toggle between light and dark themes.
-- **Test/Debug Tools**: Create a test game and auto-fill scores for quick testing.
+---
 
-## Installation
+## 🌟 Fonctionnalités Principales
 
-1. Clone the repository:
+- **Configuration Dynamique (3 à 6 joueurs)** :
+  - Support de 3 à 6 joueurs avec attribution de couleurs distinctes et avatars personnalisés.
+  - Séquence de cartes adaptative : 1 &rarr; 10 &rarr; 1 cartes (20 manches pour 3 à 5 joueurs) ou 1 &rarr; 8 &rarr; 1 cartes (16 manches pour 6 joueurs).
+
+- **Gestion Avancée des Abandons** :
+  - Quotas configurables (0, 1, 3 ou 5 abandons par phase montée / descente).
+  - Contrôle strict de la règle des **au moins 2 joueurs actifs** par manche.
+
+- **Inversion du Sens de Distribution** :
+  - Possibilité d'inverser le sens de distribution (horaire / anti-horaire) en payant en abandons :
+    - *Inverser seul* : coût de 2 abandons.
+    - *Inverser + Abandonner* : coût de 3 abandons.
+  - Verrouillage automatique : un seul changement de sens autorisé par manche.
+
+- **Bonus de Perfection** :
+  - Active le bonus récompensant les joueurs ayant exploité leurs 10 abandons avec une grande précision (+60 points si 0 contrat rompu, +30 si 1 rompu, +15 si 2 rompus).
+
+- **Calcul Automatique des Scores Officiels** :
+  - *Contrat réussi* : +5 points + (5 × plis réalisés).
+  - *Contrat rompu* : -5 points - (5 × écart de plis).
+  - *Abandon* : 0 point.
+
+- **Feuille de Marque Complète & Classement en Direct** :
+  - Tableau de classement en direct avec médailles, évolution des scores (&plusmn; delta de la dernière manche) et quotas d'abandons restants.
+  - Modale dédiée affichant la **feuille de marque complète** manche par manche (annonces, levées, scores cumulés).
+
+- **Correction et Annulation (Undo Sécurisé)** :
+  - Bouton *Corriger la manche précédente* qui restaure fidèlement les scores, l'historique, les compteurs d'abandons, les inversions et la rotation exacte du donneur.
+
+- **Export PDF Officiel de Haute Fidélité** :
+  - Génération d'un rapport PDF complet via `jsPDF` et `jsPDF-AutoTable` : tableau des scores finaux, graphiques vectoriels sur fond blanc immaculé et feuille de marque détaillée.
+
+- **Graphiques Interactifs (Chart.js)** :
+  - Évolution des scores au fil des manches avec courbes lissées et couleurs dédiées par joueur.
+  - Bilan des contrats réussis vs rompus.
+
+- **Célébration du Vainqueur** :
+  - Podium 3D du Top 3, couronnes, badges d'honneur (*Tireur d'Élite*, *Maître de l'Inversion*, *Esquive Parfaite*) et pluie de confettis.
+
+- **Thème Sombre & Clair** :
+  - Bascule fluide entre le mode sombre (Deep Obsidian / Indigo) et le mode clair, avec mémorisation dans `localStorage`.
+
+- **Boîte à Outils de Test & Simulation (Dev Tools)** :
+  - Barre d'outils accessible via le bouton *Dev / Test* :
+    - *Partie Rapide (5 Joueurs)* : démarrage instantané préconfiguré.
+    - *Remplir cette manche* : auto-remplissage des annonces ou des levées avec contraintes strictes respectées (somme égale au nombre de cartes).
+    - *Simuler fin de partie* : simulation accélérée jusqu'à l'écran final et les graphiques.
+
+---
+
+## 🚀 Installation & Utilisation
+
+1. Clonez ou téléchargez le dépôt :
    ```bash
    git clone https://github.com/your-username/escalier-counter.git
    ```
-2. Navigate to the project directory:
-   ```bash
-   cd escalier-counter
-   ```
-3. Open `index.html` in your browser to start the application.
+2. Ouvrez simplement `index.html` dans n'importe quel navigateur moderne (Google Chrome, Mozilla Firefox, Microsoft Edge, Safari).
+3. Aucune dépendance locale ou serveur web spécifique n'est requis : l'application fonctionne entièrement côté client.
 
-## Usage
+---
 
-1. **Setup**:
-   - Select the number of players (3-6).
-   - Enter player names.
-   - Choose the number of abandons allowed per player (or none).
-   - Optionally activate the "Bonus de Perfection" if using 5 abandons.
-   - Click "Commencer" to start the game.
+## 📂 Structure des Fichiers
 
-2. **Gameplay**:
-   - Input bids during the bidding phase.
-   - Only one player can abandon per round, and only if at least two players remain active.
-   - Players can check the "Inverser" box to reverse the distribution direction (costs 2 or 3 abandons, the latter also counts as an abandon).
-   - Input tricks during the tricks phase.
-   - Scores, abandon counts, and direction are updated automatically.
-   - Use "Corriger" to undo the last round if needed.
+- `index.html` : Structure sémantique de l'application, modales, en-têtes et conteneurs d'écrans.
+- `style.css` : Système de design moderne (variables CSS, glassmorphism, animations, typographie Outfit, responsive mobile/tablette).
+- `script.js` : Logique applicative, gestionnaire d'état, règles de jeu, validations strictes, Chart.js et génération PDF.
+- `rules.html` : Guide complet des règles officielles du jeu UpDown / Escalier.
+- `readme.md` : Documentation du projet.
+- `CNAME` : Domaine personnalisé de déploiement.
 
-3. **End Game**:
-   - View the final scores, bonus points, and charts.
-   - Export the game summary as a PDF.
+---
 
-4. **Other Features**:
-   - Use the "Mode Sombre" button to toggle between light and dark themes.
-   - Use the "Créer une Partie Test" and "Remplir Scores Automatiquement" buttons for quick testing.
+## 🛠️ Bibliothèques Externes
 
-### Test/Debug Mode
+- [Chart.js](https://www.chartjs.org/) : Visualisations graphiques des scores et performances.
+- [jsPDF](https://github.com/parallax/jsPDF) & [jsPDF-AutoTable](https://github.com/simonbengtsson/jsPDF-AutoTable) : Génération de rapports PDF imprimables.
+- [Canvas Confetti](https://github.com/catdad/canvas-confetti) : Effets festifs de fin de partie.
+- [Font Awesome 6](https://fontawesome.com/) : Icônes vectorielles.
+- [Google Fonts (Outfit)](https://fonts.google.com/specimen/Outfit) : Typographie moderne.
 
-To access the test mode and quickly simulate a game:
+---
 
-- **Reveal the Test Buttons**:  
-  By default, the "Créer une Partie Test" and "Remplir Scores Automatiquement" buttons are hidden.  
-  To reveal them, click **three times** on the "Nouvelle Partie" title (with the gear icon) and **two times** on the main title ("Jeu de l'Escalier" with the chart icon) at the top of the page.  
-  The test buttons will then appear below the main title.
+## 📜 Licence
 
-- **Create a Test Game**:  
-  Click "Créer une Partie Test" to instantly set up a 4-player game with sample names and a short sequence of rounds.
-
-- **Auto-Fill Scores**:  
-  During a test game, click "Remplir Scores Automatiquement" to fill in random bids and tricks for the current round.  
-  This allows you to quickly advance through the game and test the full workflow, including end-of-game summaries and PDF export.
-
-These features are intended for development, demonstration, or debugging purposes.
-
-## Development
-
-### Prerequisites
-
-- A modern web browser (e.g., Chrome, Firefox).
-- Basic knowledge of HTML, CSS, and JavaScript for customization.
-
-### File Structure
-
-- `index.html`: Main HTML file.
-- `style.css`: Styles for the application.
-- `script.js`: JavaScript logic for the game.
-- `rules.html`: Game rules and app feature explanations.
-- `readme.md`: Project documentation.
-
-### Libraries Used
-
-- [Chart.js](https://www.chartjs.org/): For creating charts.
-- [jsPDF](https://github.com/parallax/jsPDF): For generating PDF exports.
-- [jsPDF-AutoTable](https://github.com/simonbengtsson/jsPDF-AutoTable): For tables in PDF.
-- [Font Awesome](https://fontawesome.com/): For icons.
-
-## Contributing
-
-Contributions are welcome! Feel free to submit issues or pull requests to improve the project.
-
-## License
-
-This project is licensed under the MIT License. See the `LICENSE` file for details.
-
-## Acknowledgments
-
-- Inspired by the card game "Escalier" / "UpDown".
-- Special thanks to the developers of the libraries used in this project.
+Ce projet est sous licence MIT.

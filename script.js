@@ -1,202 +1,1223 @@
+/**
+ * UpDown (Escalier) - Compteur de Scores Professionnel
+ * Moteur de jeu complet, gestion d'état réactive, validations strictes et export PDF
+ */
+
 document.addEventListener('DOMContentLoaded', () => {
-    // --- États de l'Application ---
+    // --- Palette de Couleurs fixes par joueur ---
+    const PLAYER_COLORS = [
+        { primary: '#6366f1', light: '#e0e7ff', text: '#4338ca', name: 'Indigo' },
+        { primary: '#10b981', light: '#d1fae5', text: '#065f46', name: 'Émeraude' },
+        { primary: '#f59e0b', light: '#fef3c7', text: '#92400e', name: 'Ambre' },
+        { primary: '#0ea5e9', light: '#e0f2fe', text: '#0369a1', name: 'Cyan' },
+        { primary: '#a855f7', light: '#f3e8ff', text: '#6b21a8', name: 'Violet' },
+        { primary: '#f43f5e', light: '#ffe4e6', text: '#9f1239', name: 'Rose' }
+    ];
+
+    // --- État de l'Application (Game State) ---
     let gameState = {
-        players: [], // { name, score, contractsMade, contractsBroken, abandonsUsedAscent, abandonsUsedDescent, totalAbandons, reversalsUsed, bonusPoints, bidsHistory, tricksHistory }
-        numPlayers: 0,
+        players: [], // [{ id, name, color, score, contractsMade, contractsBroken, abandonsUsedAscent, abandonsUsedDescent, totalAbandons, reversalsUsed, bonusPoints, bidsHistory, tricksHistory, scoresChangeHistory, scoresAfterHistory }]
+        numPlayers: 4,
         currentRound: 0,
-        totalRounds: 0,
+        totalRounds: 20,
         roundCardSequence: [],
         currentDealerIndex: 0,
-        currentPhase: 'bidding', // 'bidding' ou 'tricks'
-        roundHistory: [], // [{ roundNum, cards, dealer, bids, tricks, scoresChange, reversalInfo }]
+        currentPhase: 'bidding', // 'bidding' | 'tricks'
+        roundHistory: [], // [{ roundNum, cards, dealerIndex, dealerName, bids, tricks, scoresChange, scoresAfter, reversalInfo }]
         gameOptions: {
-            abandons: 0, // 0, 1, 3, ou 5
+            abandons: 0, // 0, 1, 3, 5
             bonus: false
         },
-        peakRound: 0,
-        distributionDirection: 'clockwise', // 'clockwise' ou 'counter-clockwise'
-        reversalInfoForRound: null, // {playerId, cost}
+        peakRound: 9,
+        distributionDirection: 'clockwise', // 'clockwise' | 'counter-clockwise'
+        reversalInfoForRound: null, // { playerId, cost }
+        currentRoundPlayerOrder: [], // [playerIndex, ...] qui joue quand
     };
 
     // --- Éléments du DOM ---
     const setupScreen = document.getElementById('setup-screen');
     const gameScreen = document.getElementById('game-screen');
     const endGameScreen = document.getElementById('end-game-screen');
-    const numPlayersSelect = document.getElementById('num-players');
-    const playerNamesInputsDiv = document.getElementById('player-names-inputs');
-    const startGameBtn = document.getElementById('start-game-btn');
+
+    // Setup DOM
+    const resumeBanner = document.getElementById('resume-banner');
+    const resumeBannerDetails = document.getElementById('resume-banner-details');
     const loadGameBtn = document.getElementById('load-game-btn');
-    const errorSetup = document.getElementById('error-setup');
+    const discardSavedGameBtn = document.getElementById('discard-saved-game-btn');
+    const numPlayersSelect = document.getElementById('num-players');
+    const numPlayersSegmented = document.getElementById('num-players-segmented');
+    const playerNamesInputsDiv = document.getElementById('player-names-inputs');
     const optionBonusCheckbox = document.getElementById('option-bonus');
-    const undoRoundBtn = document.getElementById('undo-round-btn');
-    const roundTitle = document.getElementById('round-title');
+    const startGameBtn = document.getElementById('start-game-btn');
+    const errorSetup = document.getElementById('error-setup');
+
+    // Game HUD & Cards DOM
+    const roundBadge = document.getElementById('round-badge');
+    const phaseDirectionBadge = document.getElementById('phase-direction-badge');
+    const distributionDirectionPill = document.getElementById('distribution-direction-pill');
+    const distributionDirectionInfo = document.getElementById('distribution-direction-info');
+    const hudProgressBar = document.getElementById('hud-progress-bar');
     const currentDealerSpan = document.getElementById('current-dealer');
-    const distributionDirectionInfoSpan = document.getElementById('distribution-direction-info');
+    const currentPhaseDisplay = document.getElementById('current-phase-display');
+    const cardsInRoundStat = document.getElementById('cards-in-round-stat');
+    const cardHeroNumber = document.getElementById('card-hero-number');
+    const roundTitle = document.getElementById('round-title');
+    const roundSubtitle = document.getElementById('round-subtitle');
+
+    // Bidding Phase DOM
     const biddingPhaseDiv = document.getElementById('bidding-phase');
     const bidsInputsDiv = document.getElementById('bids-inputs');
     const totalBidsSpan = document.getElementById('total-bids');
     const cardsInRoundDisplaySpan = document.getElementById('cards-in-round-display');
+    const bidsStrategyBadge = document.getElementById('bids-strategy-badge');
     const submitBidsBtn = document.getElementById('submit-bids-btn');
     const errorBids = document.getElementById('error-bids');
+
+    // Tricks Phase DOM
     const tricksPhaseDiv = document.getElementById('tricks-phase');
     const tricksInputsDiv = document.getElementById('tricks-inputs');
     const totalTricksMadeSpan = document.getElementById('total-tricks-made');
     const cardsInRoundDisplayTricksSpan = document.getElementById('cards-in-round-display-tricks');
+    const tricksStrategyBadge = document.getElementById('tricks-strategy-badge');
     const submitTricksBtn = document.getElementById('submit-tricks-btn');
     const errorTricks = document.getElementById('error-tricks');
+
+    // Leaderboard & Controls DOM
     const scoresTbody = document.getElementById('scores-tbody');
+    const undoRoundBtn = document.getElementById('undo-round-btn');
     const cancelGameBtn = document.getElementById('cancel-game-btn');
+    const openScoresheetBtn = document.getElementById('open-scoresheet-btn');
+
+    // End Game DOM
     const winnerNameSpan = document.getElementById('winner-name');
+    const podiumSection = document.getElementById('podium-section');
+    const honorsContainer = document.getElementById('honors-container');
     const finalScoresTbody = document.getElementById('final-scores-tbody');
     const scoreEvolutionChartCtx = document.getElementById('score-evolution-chart')?.getContext('2d');
     const contractsChartCtx = document.getElementById('contracts-chart')?.getContext('2d');
     const exportPdfBtn = document.getElementById('export-pdf-btn');
+    const endgameScoresheetBtn = document.getElementById('endgame-scoresheet-btn');
     const newGameBtn = document.getElementById('new-game-btn');
+
+    // Modals & General DOM
+    const scoresheetModal = document.getElementById('scoresheet-modal');
+    const fullScoresheetThead = document.getElementById('full-scoresheet-thead');
+    const fullScoresheetTbody = document.getElementById('full-scoresheet-tbody');
+    const rulesModal = document.getElementById('rules-modal');
+    const quickRulesBtn = document.getElementById('quick-rules-btn');
+    const confirmModal = document.getElementById('confirm-modal');
+    const confirmModalTitle = document.getElementById('confirm-modal-title');
+    const confirmModalMessage = document.getElementById('confirm-modal-message');
+    const confirmModalCancelBtn = document.getElementById('confirm-modal-cancel-btn');
+    const confirmModalOkBtn = document.getElementById('confirm-modal-ok-btn');
     const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    const brandHomeBtn = document.getElementById('brand-home-btn');
+
+    // Dev / Test Toolbar DOM
+    const devToolbar = document.getElementById('dev-toolbar');
+    const devToolsToggleBtn = document.getElementById('dev-tools-toggle-btn');
+    const closeDevToolsBtn = document.getElementById('close-dev-tools-btn');
     const createTestGameBtn = document.getElementById('create-test-game-btn');
     const autoFillScoresBtn = document.getElementById('auto-fill-scores-btn');
+    const simulateToEndBtn = document.getElementById('simulate-to-end-btn');
 
+    // Chart Instances
     let scoreEvolutionChartInstance = null;
     let contractsChartInstance = null;
 
-    // --- Fonctions Utilitaires ---
-    function showScreen(screenId) {
-        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active-screen'));
-        document.getElementById(screenId).classList.add('active-screen');
+    // --- Toast Notifications ---
+    function showToast(message, type = 'info', duration = 3200) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        
+        let icon = 'info-circle';
+        if (type === 'success') icon = 'check-circle';
+        if (type === 'warning') icon = 'exclamation-triangle';
+        if (type === 'danger') icon = 'times-circle';
+
+        toast.innerHTML = `<i class="fas fa-${icon}"></i> <span>${message}</span>`;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(20px)';
+            setTimeout(() => toast.remove(), 250);
+        }, duration);
     }
 
+    // --- Custom Modal Confirm Dialog ---
+    function showConfirmDialog(title, message, okText = 'Confirmer', okColorClass = 'btn-danger') {
+        return new Promise((resolve) => {
+            confirmModalTitle.innerHTML = `<i class="fas fa-question-circle" style="color: var(--warning);"></i> ${title}`;
+            confirmModalMessage.textContent = message;
+            confirmModalOkBtn.textContent = okText;
+            confirmModalOkBtn.className = `btn ${okColorClass}`;
+
+            const cleanup = () => {
+                confirmModal.classList.remove('active');
+                confirmModalOkBtn.removeEventListener('click', onOk);
+                confirmModalCancelBtn.removeEventListener('click', onCancel);
+            };
+
+            const onOk = () => { cleanup(); resolve(true); };
+            const onCancel = () => { cleanup(); resolve(false); };
+
+            confirmModalOkBtn.addEventListener('click', onOk);
+            confirmModalCancelBtn.addEventListener('click', onCancel);
+            confirmModal.classList.add('active');
+        });
+    }
+
+    // --- Navigation et Écrans ---
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active-screen'));
+        const screen = document.getElementById(screenId);
+        if (screen) {
+            screen.classList.add('active-screen');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
+
+    // --- Sauvegarde & Restauration LocalStorage ---
+    const STORAGE_KEY = 'escalierGameState_v2';
+
     function saveGameState() {
-        localStorage.setItem('escalierGameState', JSON.stringify(gameState));
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
+            checkExistingGameBanner();
+        } catch (e) {
+            console.error("Erreur lors de la sauvegarde :", e);
+        }
     }
 
     function loadGameState() {
-        const savedState = localStorage.getItem('escalierGameState');
-        if (savedState) {
-            gameState = JSON.parse(savedState);
-            return true;
+        try {
+            const savedState = localStorage.getItem(STORAGE_KEY);
+            if (savedState) {
+                gameState = JSON.parse(savedState);
+                return true;
+            }
+        } catch (e) {
+            console.error("Erreur chargement :", e);
         }
         return false;
     }
 
     function clearGameState() {
-        localStorage.removeItem('escalierGameState');
-        gameState = {
-            players: [], roundHistory: [], gameOptions: { abandons: 0, bonus: false }, distributionDirection: 'clockwise', reversalInfoForRound: null
-        };
+        localStorage.removeItem(STORAGE_KEY);
+        checkExistingGameBanner();
     }
 
-    // --- Logique de Configuration ---
-    numPlayersSelect.addEventListener('change', generatePlayerNameInputs);
-    startGameBtn.addEventListener('click', initializeNewGame);
-    loadGameBtn.addEventListener('click', resumeGame);
-    cancelGameBtn.addEventListener('click', handleCancelGame);
-    undoRoundBtn.addEventListener('click', handleUndoRound);
-    newGameBtn.addEventListener('click', () => {
-        clearGameState();
-        showScreen('setup-screen');
-        checkExistingGame();
+    function checkExistingGameBanner() {
+        const savedState = localStorage.getItem(STORAGE_KEY);
+        if (savedState) {
+            try {
+                const parsed = JSON.parse(savedState);
+                if (parsed.players && parsed.players.length > 0 && parsed.currentRound < parsed.totalRounds) {
+                    resumeBanner.style.display = 'flex';
+                    const roundNum = parsed.currentRound + 1;
+                    const names = parsed.players.map(p => p.name).join(', ');
+                    resumeBannerDetails.textContent = `Manche ${roundNum} / ${parsed.totalRounds} • ${parsed.players.length} Joueurs (${names})`;
+                    return;
+                }
+            } catch (e) {}
+        }
+        resumeBanner.style.display = 'none';
+    }
+
+    // --- Gestion du Thème Sombre / Clair ---
+    function applyTheme(theme) {
+        if (theme === 'dark') {
+            document.body.classList.add('dark-mode');
+            themeToggleBtn.innerHTML = '<i class="fas fa-sun"></i>';
+        } else {
+            document.body.classList.remove('dark-mode');
+            themeToggleBtn.innerHTML = '<i class="fas fa-moon"></i>';
+        }
+        // Mise à jour de Chart.js si actif
+        if (scoreEvolutionChartInstance || contractsChartInstance) {
+            generateCharts();
+        }
+    }
+
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    applyTheme(savedTheme);
+
+    themeToggleBtn.addEventListener('click', () => {
+        const isDark = document.body.classList.toggle('dark-mode');
+        const newTheme = isDark ? 'dark' : 'light';
+        localStorage.setItem('theme', newTheme);
+        applyTheme(newTheme);
     });
 
-    document.querySelectorAll('input[name="abandon-option"]').forEach(radio => {
-        radio.addEventListener('change', () => {
-            const isQuintuple = document.getElementById('option-abandon-quintuple').checked;
-            optionBonusCheckbox.disabled = !isQuintuple;
-            if (!isQuintuple) {
-                optionBonusCheckbox.checked = false;
+    // --- Configuration des Joueurs (Setup) ---
+    function generatePlayerNameInputs() {
+        const count = parseInt(numPlayersSelect.value, 10);
+
+        // Sauvegarder les noms éventuellement déjà saisis par l'utilisateur pour ne pas les effacer
+        const existingValues = [];
+        playerNamesInputsDiv.querySelectorAll('input[type="text"]').forEach(inp => {
+            existingValues.push(inp.value);
+        });
+
+        playerNamesInputsDiv.innerHTML = '';
+
+        for (let i = 0; i < count; i++) {
+            const colorObj = PLAYER_COLORS[i % PLAYER_COLORS.length];
+            const currentVal = existingValues[i] || '';
+            const initialBadge = currentVal ? currentVal.trim().charAt(0).toUpperCase() : `${i + 1}`;
+
+            const card = document.createElement('div');
+            card.className = 'player-input-card';
+            card.innerHTML = `
+                <div class="player-avatar-badge" style="background: ${colorObj.primary};">
+                    ${initialBadge}
+                </div>
+                <div class="player-input-field">
+                    <label>Joueur ${i + 1}</label>
+                    <input type="text" id="player-input-${i}" value="${currentVal}" placeholder="Joueur ${i + 1}" maxlength="18">
+                </div>
+            `;
+            playerNamesInputsDiv.appendChild(card);
+
+            const input = card.querySelector('input');
+            const avatar = card.querySelector('.player-avatar-badge');
+            input.addEventListener('input', () => {
+                const val = input.value.trim();
+                avatar.textContent = val ? val.charAt(0).toUpperCase() : `${i + 1}`;
+            });
+        }
+    }
+
+    // Segmented Buttons (Player count)
+    numPlayersSegmented.querySelectorAll('.segmented-option').forEach(option => {
+        option.addEventListener('click', () => {
+            numPlayersSegmented.querySelectorAll('.segmented-option').forEach(o => o.classList.remove('active'));
+            option.classList.add('active');
+            const val = option.dataset.value;
+            numPlayersSelect.value = val;
+            generatePlayerNameInputs();
+        });
+    });
+
+    // Option Abandons Radio Cards
+    document.querySelectorAll('.option-radio-card').forEach(card => {
+        card.addEventListener('click', () => {
+            document.querySelectorAll('.option-radio-card').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+            const radio = card.querySelector('input[type="radio"]');
+            if (radio) {
+                radio.checked = true;
+                const isQuintuple = radio.value === "5";
+                optionBonusCheckbox.disabled = !isQuintuple;
+                if (!isQuintuple) {
+                    optionBonusCheckbox.checked = false;
+                }
             }
         });
     });
 
-    function generatePlayerNameInputs() {
-        const num = parseInt(numPlayersSelect.value);
-        playerNamesInputsDiv.innerHTML = '';
-        for (let i = 0; i < num; i++) {
-            const div = document.createElement('div');
-            div.innerHTML = `<label>Nom Joueur ${i + 1}:</label><input type="text" placeholder="Joueur ${i + 1}">`;
-            playerNamesInputsDiv.appendChild(div);
-        }
-    }
+    // Lancement d'une nouvelle partie
+    startGameBtn.addEventListener('click', initializeNewGame);
 
     function initializeNewGame() {
         errorSetup.textContent = '';
-        const num = parseInt(numPlayersSelect.value);
-        gameState.numPlayers = num;
-        gameState.players = [];
-
-        gameState.gameOptions.abandons = parseInt(document.querySelector('input[name="abandon-option"]:checked').value);
-        gameState.gameOptions.bonus = optionBonusCheckbox.checked && gameState.gameOptions.abandons === 5;
-
+        const count = parseInt(numPlayersSelect.value, 10);
         const nameInputs = playerNamesInputsDiv.querySelectorAll('input[type="text"]');
-        let allNamesValid = true;
+
+        const players = [];
+        let hasError = false;
+
         nameInputs.forEach((input, index) => {
-            if (!input.value.trim()) allNamesValid = false;
-            gameState.players.push({
-                name: input.value.trim() || `Joueur ${index + 1}`, score: 0, contractsMade: 0, contractsBroken: 0,
-                abandonsUsedAscent: 0, abandonsUsedDescent: 0, totalAbandons: 0, reversalsUsed: 0, bonusPoints: 0,
-                bidsHistory: [], tricksHistory: []
+            const cleanName = input.value.trim() || `Joueur ${index + 1}`;
+            const colorObj = PLAYER_COLORS[index % PLAYER_COLORS.length];
+            players.push({
+                id: index,
+                name: cleanName,
+                color: colorObj.primary,
+                score: 0,
+                contractsMade: 0,
+                contractsBroken: 0,
+                abandonsUsedAscent: 0,
+                abandonsUsedDescent: 0,
+                totalAbandons: 0,
+                reversalsUsed: 0,
+                bonusPoints: 0,
+                bidsHistory: [],
+                tricksHistory: [],
+                scoresChangeHistory: [],
+                scoresAfterHistory: []
             });
         });
 
-        if (!allNamesValid) {
-            errorSetup.textContent = 'Veuillez entrer un nom pour chaque joueur.';
-            return;
-        }
+        const abandonChoice = parseInt(document.querySelector('input[name="abandon-option"]:checked').value, 10);
+        const bonusActive = optionBonusCheckbox.checked && (abandonChoice === 5);
 
-        let maxCards = (num <= 5) ? 10 : 8;
-        gameState.peakRound = maxCards - 1;
+        // Sequence de cartes : 1 -> maxCards -> 1
+        const maxCards = (count <= 5) ? 10 : 8;
+        const sequence = [];
+        for (let i = 1; i <= maxCards; i++) sequence.push(i);
+        for (let i = maxCards; i >= 1; i--) sequence.push(i);
 
-        gameState.roundCardSequence = [];
-        for (let i = 1; i <= maxCards; i++) gameState.roundCardSequence.push(i);
-        for (let i = maxCards; i >= 1; i--) gameState.roundCardSequence.push(i);
-
-        gameState.totalRounds = gameState.roundCardSequence.length;
-        gameState.currentRound = 0;
-        gameState.currentDealerIndex = gameState.numPlayers - 1;
-        gameState.currentPhase = 'bidding';
-        gameState.distributionDirection = 'clockwise';
-        gameState.roundHistory = [];
+        gameState = {
+            players,
+            numPlayers: count,
+            currentRound: 0,
+            totalRounds: sequence.length,
+            roundCardSequence: sequence,
+            currentDealerIndex: count - 1, // Le donneur initial est le dernier, ainsi Joueur 0 parle en premier
+            currentPhase: 'bidding',
+            roundHistory: [],
+            gameOptions: {
+                abandons: abandonChoice,
+                bonus: bonusActive
+            },
+            peakRound: maxCards - 1,
+            distributionDirection: 'clockwise',
+            reversalInfoForRound: null,
+            currentRoundPlayerOrder: []
+        };
 
         saveGameState();
         startGameUI();
+        showToast("Partie commencée ! Bonne chance !", "success");
     }
 
-    function resumeGame() {
+    // Reprendre une partie sauvegardée
+    loadGameBtn.addEventListener('click', () => {
         if (loadGameState()) {
             startGameUI(true);
+            showToast("Partie restaurée avec succès.", "success");
+        }
+    });
+
+    discardSavedGameBtn.addEventListener('click', async () => {
+        const ok = await showConfirmDialog("Effacer la partie", "Voulez-vous vraiment supprimer définitivement la partie en cours sauvegardée ?");
+        if (ok) {
+            clearGameState();
+            showToast("Partie sauvegardée effacée.", "info");
+        }
+    });
+
+    // --- Moteur de Jeu & Phases ---
+    function startGameUI(isResuming = false) {
+        showScreen('game-screen');
+
+        if (isResuming && gameState.currentPhase === 'tricks') {
+            setupTricksPhase();
         } else {
-            alert("Aucune partie sauvegardée trouvée.");
+            setupBiddingPhase();
+        }
+        updateLiveScoreboard();
+    }
+
+    function updateHudInfo() {
+        const currentCards = gameState.roundCardSequence[gameState.currentRound];
+        const roundNum = gameState.currentRound + 1;
+        const isAscent = gameState.currentRound <= gameState.peakRound;
+
+        roundBadge.textContent = `Manche ${roundNum} / ${gameState.totalRounds}`;
+        phaseDirectionBadge.textContent = isAscent ? '↗ Montée' : '↘ Descente';
+        phaseDirectionBadge.className = `badge ${isAscent ? 'badge-primary' : 'badge-warning'}`;
+
+        const isClockwise = gameState.distributionDirection === 'clockwise';
+        distributionDirectionInfo.textContent = isClockwise ? 'Sens horaire' : 'Sens anti-horaire';
+        distributionDirectionPill.className = `direction-indicator ${isClockwise ? '' : 'reversed'}`;
+        distributionDirectionPill.querySelector('i').className = isClockwise ? 'fas fa-rotate-right' : 'fas fa-rotate-left';
+
+        // Barre de progression
+        const progressPct = Math.round((gameState.currentRound / gameState.totalRounds) * 100);
+        hudProgressBar.style.width = `${Math.max(5, progressPct)}%`;
+
+        // Donneur & Infos
+        const currentDealer = gameState.players[gameState.currentDealerIndex];
+        currentDealerSpan.textContent = currentDealer ? currentDealer.name : '-';
+        currentDealerSpan.style.color = currentDealer ? currentDealer.color : 'inherit';
+
+        currentPhaseDisplay.textContent = gameState.currentPhase === 'bidding' ? 'Annonces' : 'Levées';
+        cardsInRoundStat.textContent = `${currentCards} carte${currentCards > 1 ? 's' : ''}`;
+
+        // Héro des cartes
+        cardHeroNumber.textContent = currentCards;
+        roundTitle.textContent = `Manche ${roundNum} (${currentCards} carte${currentCards > 1 ? 's' : ''})`;
+        roundSubtitle.textContent = `Chaque joueur reçoit ${currentCards} carte${currentCards > 1 ? 's' : ''}. Distribution par ${currentDealer ? currentDealer.name : '-'}.`;
+    }
+
+    // --- Phase 1 : Annonces (Bidding) ---
+    function setupBiddingPhase() {
+        gameState.currentPhase = 'bidding';
+        gameState.reversalInfoForRound = null;
+        updateHudInfo();
+
+        const currentCards = gameState.roundCardSequence[gameState.currentRound];
+        cardsInRoundDisplaySpan.textContent = currentCards;
+        bidsInputsDiv.innerHTML = '';
+        errorBids.textContent = '';
+
+        // Premier joueur à parler : joueur après le donneur selon le sens
+        const step = (gameState.distributionDirection === 'clockwise') ? 1 : -1;
+        const firstBidderIndex = ((gameState.currentDealerIndex + step) % gameState.numPlayers + gameState.numPlayers) % gameState.numPlayers;
+
+        // Ordre de parole complet (qui joue quand)
+        const playerOrder = [];
+        for (let i = 0; i < gameState.numPlayers; i++) {
+            const idx = ((firstBidderIndex + i * step) % gameState.numPlayers + gameState.numPlayers) % gameState.numPlayers;
+            playerOrder.push(idx);
+        }
+        gameState.currentRoundPlayerOrder = playerOrder;
+
+        const isAscent = gameState.currentRound <= gameState.peakRound;
+        const maxAbandons = gameState.gameOptions.abandons;
+
+        playerOrder.forEach((playerIndex, orderPosition) => {
+            const player = gameState.players[playerIndex];
+            const abandonsUsed = isAscent ? player.abandonsUsedAscent : player.abandonsUsedDescent;
+            const abandonsLeft = maxAbandons - abandonsUsed;
+
+            const row = document.createElement('div');
+            row.className = `round-player-row ${orderPosition === 0 ? 'is-parole' : ''}`;
+            row.id = `bid-row-player-${playerIndex}`;
+
+            let actionsHTML = '';
+            if (maxAbandons > 0) {
+                // Abandon standard (coût 1)
+                if (abandonsLeft >= 1) {
+                    actionsHTML += `
+                        <label class="action-checkbox-pill" id="lbl-abandon-${playerIndex}">
+                            <input type="checkbox" class="abandon-cb" id="abandon-player-${playerIndex}" data-player-id="${playerIndex}">
+                            <span>Abandonner (${abandonsLeft} restants)</span>
+                        </label>
+                    `;
+                }
+
+                // Inversion (coût 2)
+                if (abandonsLeft >= 2) {
+                    actionsHTML += `
+                        <label class="action-checkbox-pill" id="lbl-reverse-cost2-${playerIndex}">
+                            <input type="checkbox" class="reverse-cb" data-player-id="${playerIndex}" data-cost="2" id="reverse-cost2-${playerIndex}">
+                            <span>Inverser (coût 2)</span>
+                        </label>
+                    `;
+                }
+
+                // Inversion + Abandon (coût 3)
+                if (abandonsLeft >= 3) {
+                    actionsHTML += `
+                        <label class="action-checkbox-pill" id="lbl-reverse-cost3-${playerIndex}">
+                            <input type="checkbox" class="reverse-cb" data-player-id="${playerIndex}" data-cost="3" id="reverse-cost3-${playerIndex}">
+                            <span>Inverser + Abandon (coût 3)</span>
+                        </label>
+                    `;
+                }
+            }
+
+            // Génération de boutons de sélection rapide pour toutes les manches (0 à currentCards)
+            let quickChipsHTML = '<div class="quick-chips-row">';
+            for (let c = 0; c <= currentCards; c++) {
+                const isActive = (c === 0);
+                quickChipsHTML += `<div class="quick-chip ${isActive ? 'active' : ''}" data-player-id="${playerIndex}" data-value="${c}">${c}</div>`;
+            }
+            quickChipsHTML += '</div>';
+
+            row.innerHTML = `
+                <div class="player-row-profile">
+                    <span class="parole-diamond" style="visibility: ${orderPosition === 0 ? 'visible' : 'hidden'};">♦</span>
+                    <div class="player-avatar-badge" style="background: ${player.color};">
+                        ${player.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div class="player-row-name-block">
+                        <span class="player-row-name">${player.name}</span>
+                        <span class="player-row-score-badge">Score: <strong>${player.score}</strong></span>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-direction: column; align-items: center;">
+                    <div class="stepper-container">
+                        <button type="button" class="stepper-btn stepper-btn-minus" data-target="bid-player-${playerIndex}">−</button>
+                        <input type="number" id="bid-player-${playerIndex}" class="stepper-input" min="0" max="${currentCards}" value="0" data-player-id="${playerIndex}">
+                        <button type="button" class="stepper-btn stepper-btn-plus" data-target="bid-player-${playerIndex}" data-max="${currentCards}">+</button>
+                    </div>
+                    ${quickChipsHTML}
+                </div>
+
+                <div class="player-row-actions">
+                    ${actionsHTML}
+                </div>
+            `;
+
+            bidsInputsDiv.appendChild(row);
+        });
+
+        // Liaison des écouteurs Stepper (- / +)
+        bidsInputsDiv.querySelectorAll('.stepper-btn-minus').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const input = document.getElementById(btn.dataset.target);
+                if (input && !input.disabled) {
+                    const cur = parseInt(input.value, 10) || 0;
+                    input.value = Math.max(0, cur - 1);
+                    updateTotalBids();
+                }
+            });
+        });
+
+        bidsInputsDiv.querySelectorAll('.stepper-btn-plus').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const input = document.getElementById(btn.dataset.target);
+                const max = parseInt(btn.dataset.max, 10);
+                if (input && !input.disabled) {
+                    const cur = parseInt(input.value, 10) || 0;
+                    input.value = Math.min(max, cur + 1);
+                    updateTotalBids();
+                }
+            });
+        });
+
+        // Quick Chips
+        bidsInputsDiv.querySelectorAll('.quick-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const pid = chip.dataset.playerId;
+                const input = document.getElementById(`bid-player-${pid}`);
+                if (input && !input.disabled) {
+                    input.value = chip.dataset.value;
+                    updateTotalBids();
+                }
+            });
+        });
+
+        // Inputs numériques directs
+        bidsInputsDiv.querySelectorAll('.stepper-input').forEach(input => {
+            input.addEventListener('input', () => {
+                let val = parseInt(input.value, 10);
+                if (isNaN(val)) val = 0;
+                if (val < 0) input.value = 0;
+                if (val > currentCards) input.value = currentCards;
+                updateTotalBids();
+            });
+        });
+
+        // Écouteurs Abandons & Inversions
+        bidsInputsDiv.querySelectorAll('.abandon-cb').forEach(cb => cb.addEventListener('change', handleAbandonChange));
+        bidsInputsDiv.querySelectorAll('.reverse-cb').forEach(cb => cb.addEventListener('change', handleReverseChange));
+
+        updateTotalBids();
+        enforceRoundLimits();
+
+        biddingPhaseDiv.style.display = 'block';
+        tricksPhaseDiv.style.display = 'none';
+        undoRoundBtn.style.display = gameState.currentRound > 0 ? 'inline-flex' : 'none';
+    }
+
+    function handleReverseChange(event) {
+        const reverseCb = event.target;
+        const playerId = parseInt(reverseCb.dataset.playerId, 10);
+        const cost = parseInt(reverseCb.dataset.cost, 10);
+
+        // Désélectionner les autres options d'inversion pour le même joueur
+        bidsInputsDiv.querySelectorAll(`.reverse-cb[data-player-id="${playerId}"]`).forEach(cb => {
+            if (cb !== reverseCb) {
+                cb.checked = false;
+                const lbl = cb.closest('.action-checkbox-pill');
+                if (lbl) lbl.classList.remove('checked');
+            }
+        });
+
+        const pill = reverseCb.closest('.action-checkbox-pill');
+
+        if (reverseCb.checked) {
+            if (pill) pill.classList.add('checked');
+            gameState.reversalInfoForRound = { playerId, cost };
+
+            // Verrouiller les inversions des autres joueurs
+            bidsInputsDiv.querySelectorAll('.reverse-cb').forEach(cb => {
+                if (parseInt(cb.dataset.playerId, 10) !== playerId) {
+                    cb.checked = false;
+                    cb.disabled = true;
+                    const l = cb.closest('.action-checkbox-pill');
+                    if (l) { l.classList.remove('checked'); l.classList.add('disabled'); }
+                }
+            });
+
+            // Si coût 3 (Inversion + Abandon), cocher et verrouiller l'abandon du joueur
+            const abandonCb = document.getElementById(`abandon-player-${playerId}`);
+            if (cost === 3 && abandonCb) {
+                abandonCb.checked = true;
+                abandonCb.disabled = true;
+                const row = document.getElementById(`bid-row-player-${playerId}`);
+                if (row) row.classList.add('is-abandoned');
+                const inp = document.getElementById(`bid-player-${playerId}`);
+                if (inp) { inp.value = "0"; inp.disabled = true; }
+                const lbl = abandonCb.closest('.action-checkbox-pill');
+                if (lbl) { lbl.classList.add('abandon-active'); lbl.classList.add('disabled'); }
+            }
+            showToast(`Sens inversé par ${gameState.players[playerId].name} (Coût : ${cost} abandons)`, "info");
+        } else {
+            if (pill) pill.classList.remove('checked');
+            gameState.reversalInfoForRound = null;
+
+            // Déverrouiller les inversions des autres joueurs
+            bidsInputsDiv.querySelectorAll('.reverse-cb').forEach(cb => {
+                cb.disabled = false;
+                const l = cb.closest('.action-checkbox-pill');
+                if (l) l.classList.remove('disabled');
+            });
+
+            // Si combo 3 annulé, déverrouiller l'abandon
+            const abandonCb = document.getElementById(`abandon-player-${playerId}`);
+            if (cost === 3 && abandonCb) {
+                abandonCb.checked = false;
+                abandonCb.disabled = false;
+                const row = document.getElementById(`bid-row-player-${playerId}`);
+                if (row) row.classList.remove('is-abandoned');
+                const inp = document.getElementById(`bid-player-${playerId}`);
+                if (inp) inp.disabled = false;
+                const lbl = abandonCb.closest('.action-checkbox-pill');
+                if (lbl) { lbl.classList.remove('abandon-active'); lbl.classList.remove('disabled'); }
+            }
+        }
+
+        updateTotalBids();
+        enforceRoundLimits();
+    }
+
+    function handleAbandonChange(event) {
+        const abandonCb = event.target;
+        const playerId = parseInt(abandonCb.dataset.playerId, 10);
+        const input = document.getElementById(`bid-player-${playerId}`);
+        const row = document.getElementById(`bid-row-player-${playerId}`);
+        const pill = abandonCb.closest('.action-checkbox-pill');
+
+        // Empêcher de décocher si verrouillé par un combo inversion coût 3
+        if (!abandonCb.checked && gameState.reversalInfoForRound?.playerId === playerId && gameState.reversalInfoForRound?.cost === 3) {
+            abandonCb.checked = true;
+            return;
+        }
+
+        if (abandonCb.checked) {
+            if (input) { input.disabled = true; input.value = "0"; }
+            if (row) row.classList.add('is-abandoned');
+            if (pill) pill.classList.add('abandon-active');
+        } else {
+            if (input) input.disabled = false;
+            if (row) row.classList.remove('is-abandoned');
+            if (pill) pill.classList.remove('abandon-active');
+        }
+
+        updateTotalBids();
+        enforceRoundLimits();
+    }
+
+    function enforceRoundLimits() {
+        let abandonedCount = 0;
+        bidsInputsDiv.querySelectorAll('.abandon-cb:checked').forEach(() => abandonedCount++);
+
+        // Règle : Au moins 2 joueurs doivent rester actifs
+        const minActiveRequired = 2;
+        const remainingActive = gameState.numPlayers - abandonedCount;
+
+        if (remainingActive <= minActiveRequired) {
+            // Désactiver les cases abandon non cochées
+            bidsInputsDiv.querySelectorAll('.abandon-cb:not(:checked)').forEach(cb => {
+                cb.disabled = true;
+                const l = cb.closest('.action-checkbox-pill');
+                if (l) l.classList.add('disabled');
+            });
+            // Désactiver également les combos inverser + abandon non cochés
+            bidsInputsDiv.querySelectorAll('.reverse-cb[data-cost="3"]:not(:checked)').forEach(cb => {
+                cb.disabled = true;
+                const l = cb.closest('.action-checkbox-pill');
+                if (l) l.classList.add('disabled');
+            });
+        } else {
+            // Réactiver les abandons autorisés
+            bidsInputsDiv.querySelectorAll('.abandon-cb').forEach(cb => {
+                const pid = parseInt(cb.dataset.playerId, 10);
+                const isComboLocked = gameState.reversalInfoForRound?.playerId === pid && gameState.reversalInfoForRound?.cost === 3;
+                if (!isComboLocked) {
+                    cb.disabled = false;
+                    const l = cb.closest('.action-checkbox-pill');
+                    if (l) l.classList.remove('disabled');
+                }
+            });
+            // Réactiver les combos 3 sauf si une inversion est déjà verrouillée
+            bidsInputsDiv.querySelectorAll('.reverse-cb[data-cost="3"]').forEach(cb => {
+                const pid = parseInt(cb.dataset.playerId, 10);
+                const canEnable = !gameState.reversalInfoForRound || gameState.reversalInfoForRound.playerId === pid;
+                if (canEnable) {
+                    cb.disabled = false;
+                    const l = cb.closest('.action-checkbox-pill');
+                    if (l) l.classList.remove('disabled');
+                }
+            });
         }
     }
 
-    function handleUndoRound() {
+    function updateTotalBids() {
+        let total = 0;
+        bidsInputsDiv.querySelectorAll('.stepper-input:not(:disabled)').forEach(input => {
+            total += parseInt(input.value, 10) || 0;
+        });
+        totalBidsSpan.textContent = total;
+
+        const currentCards = gameState.roundCardSequence[gameState.currentRound];
+        bidsStrategyBadge.classList.remove('over', 'under', 'exact');
+
+        if (total > currentCards) {
+            bidsStrategyBadge.classList.add('over');
+            bidsStrategyBadge.innerHTML = `<i class="fas fa-arrow-trend-up"></i> Total : <strong>${total}</strong> / ${currentCards} (Sur-contrat +${total - currentCards})`;
+        } else if (total < currentCards) {
+            bidsStrategyBadge.classList.add('under');
+            bidsStrategyBadge.innerHTML = `<i class="fas fa-arrow-trend-down"></i> Total : <strong>${total}</strong> / ${currentCards} (Sous-contrat -${currentCards - total})`;
+        } else {
+            bidsStrategyBadge.classList.add('exact');
+            bidsStrategyBadge.innerHTML = `<i class="fas fa-scale-balanced"></i> Total : <strong>${total}</strong> / ${currentCards} (Contrat Exact)`;
+        }
+
+        // Mise à jour de la puce active (quick chip) pour chaque joueur
+        bidsInputsDiv.querySelectorAll('.round-player-row').forEach(row => {
+            const input = row.querySelector('.stepper-input');
+            if (input) {
+                const val = input.value;
+                row.querySelectorAll('.quick-chip').forEach(chip => {
+                    chip.classList.toggle('active', chip.dataset.value === val);
+                });
+            }
+        });
+    }
+
+    // Validation des Annonces
+    submitBidsBtn.addEventListener('click', () => {
+        errorBids.textContent = '';
+        const currentCards = gameState.roundCardSequence[gameState.currentRound];
+        const currentBids = {};
+        const abandonedPlayerIds = new Set();
+
+        bidsInputsDiv.querySelectorAll('.abandon-cb:checked').forEach(cb => {
+            abandonedPlayerIds.add(parseInt(cb.dataset.playerId, 10));
+        });
+
+        // Vérification de la contrainte des 2 joueurs actifs
+        if (gameState.players.length - abandonedPlayerIds.size < 2) {
+            errorBids.textContent = "Au moins deux joueurs doivent participer activement à la manche.";
+            showToast("Au moins deux joueurs doivent jouer la manche.", "danger");
+            return;
+        }
+
+        let allValid = true;
+        gameState.players.forEach((player, pIndex) => {
+            if (abandonedPlayerIds.has(pIndex)) {
+                currentBids[player.name] = 'A';
+            } else {
+                const input = document.getElementById(`bid-player-${pIndex}`);
+                const val = parseInt(input.value, 10);
+                if (isNaN(val) || val < 0 || val > currentCards) {
+                    allValid = false;
+                }
+                currentBids[player.name] = val;
+            }
+        });
+
+        if (!allValid) {
+            errorBids.textContent = `Toutes les annonces doivent être comprises entre 0 et ${currentCards}.`;
+            return;
+        }
+
+        const isAscent = gameState.currentRound <= gameState.peakRound;
+
+        // Application de l'inversion si validée
+        if (gameState.reversalInfoForRound) {
+            const { playerId, cost } = gameState.reversalInfoForRound;
+            const revPlayer = gameState.players[playerId];
+            revPlayer.reversalsUsed++;
+            revPlayer.totalAbandons += cost;
+            if (isAscent) revPlayer.abandonsUsedAscent += cost;
+            else revPlayer.abandonsUsedDescent += cost;
+
+            // Inversion effective de la direction
+            gameState.distributionDirection = (gameState.distributionDirection === 'clockwise') ? 'counter-clockwise' : 'clockwise';
+        }
+
+        // Décompte des abandons normaux (sauf combo coût 3 déjà compté ci-dessus)
+        abandonedPlayerIds.forEach(pId => {
+            const isCombo = gameState.reversalInfoForRound && gameState.reversalInfoForRound.playerId === pId && gameState.reversalInfoForRound.cost === 3;
+            if (!isCombo) {
+                const p = gameState.players[pId];
+                p.totalAbandons++;
+                if (isAscent) p.abandonsUsedAscent++;
+                else p.abandonsUsedDescent++;
+            }
+        });
+
+        // Enregistrement des données de manche
+        gameState.roundHistory[gameState.currentRound] = {
+            roundNum: gameState.currentRound + 1,
+            cards: currentCards,
+            dealerIndex: gameState.currentDealerIndex,
+            dealerName: gameState.players[gameState.currentDealerIndex].name,
+            bids: currentBids,
+            tricks: null,
+            scoresChange: null,
+            scoresAfter: null,
+            reversalInfo: gameState.reversalInfoForRound
+        };
+
+        saveGameState();
+        setupTricksPhase();
+        showToast("Annonces enregistrées. Début de la phase des plis !", "success");
+    });
+
+    // --- Phase 2 : Levées Réalisées (Tricks) ---
+    function setupTricksPhase() {
+        gameState.currentPhase = 'tricks';
+        updateHudInfo();
+
+        const currentCards = gameState.roundCardSequence[gameState.currentRound];
+        const roundData = gameState.roundHistory[gameState.currentRound];
+        const bidsForRound = roundData ? roundData.bids : {};
+
+        cardsInRoundDisplayTricksSpan.textContent = currentCards;
+        tricksInputsDiv.innerHTML = '';
+        errorTricks.textContent = '';
+
+        // Ordre des joueurs pour les levées : strictement identique à la phase d'annonces (qui joue quand)
+        const playerOrder = (gameState.currentRoundPlayerOrder && gameState.currentRoundPlayerOrder.length === gameState.numPlayers)
+            ? gameState.currentRoundPlayerOrder
+            : (() => {
+                const order = [];
+                const step = (gameState.distributionDirection === 'clockwise') ? 1 : -1;
+                const first = ((gameState.currentDealerIndex + step) % gameState.numPlayers + gameState.numPlayers) % gameState.numPlayers;
+                for (let i = 0; i < gameState.numPlayers; i++) {
+                    order.push(((first + i * step) % gameState.numPlayers + gameState.numPlayers) % gameState.numPlayers);
+                }
+                return order;
+            })();
+
+        const firstPlayerIndex = playerOrder[0];
+        const starter = gameState.players[firstPlayerIndex];
+
+        const tricksSubtitle = document.getElementById('tricks-phase-subtitle');
+        if (tricksSubtitle && starter) {
+            tricksSubtitle.innerHTML = `Indiquez les plis remportés. Premier à jouer (entame) : <strong style="color: var(--warning);">${starter.name}</strong> <span class="parole-diamond">♦</span>`;
+        }
+
+        playerOrder.forEach((pIndex, orderPosition) => {
+            const player = gameState.players[pIndex];
+            const bid = bidsForRound[player.name];
+            const isAbandoned = (bid === 'A');
+            const isStarter = (orderPosition === 0);
+
+            const row = document.createElement('div');
+            row.className = `round-player-row ${isAbandoned ? 'is-abandoned' : ''} ${isStarter ? 'is-parole' : ''}`;
+
+            let contentHTML = '';
+            if (isAbandoned) {
+                contentHTML = `
+                    <div class="player-row-profile">
+                        <span class="parole-diamond" style="visibility: ${isStarter ? 'visible' : 'hidden'};">♦</span>
+                        <div class="player-avatar-badge" style="background: ${player.color};">
+                            ${player.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div class="player-row-name-block">
+                            <span class="player-row-name">${player.name}</span>
+                            <span class="badge badge-neutral" style="margin-top: 4px;">A abandonné</span>
+                        </div>
+                    </div>
+                    <div style="text-align: center; color: var(--text-muted); font-style: italic;">
+                        0 pli (Cartes non jouées)
+                    </div>
+                    <div></div>
+                `;
+            } else {
+                // Génération de boutons de sélection rapide pour toutes les manches (0 à currentCards)
+                let quickChipsHTML = '<div class="quick-chips-row">';
+                for (let c = 0; c <= currentCards; c++) {
+                    const isActive = (c === 0);
+                    quickChipsHTML += `<div class="quick-chip trick-quick-chip ${isActive ? 'active' : ''}" data-player-id="${pIndex}" data-value="${c}">${c}</div>`;
+                }
+                quickChipsHTML += '</div>';
+
+                contentHTML = `
+                    <div class="player-row-profile">
+                        <span class="parole-diamond" style="visibility: ${isStarter ? 'visible' : 'hidden'};">♦</span>
+                        <div class="player-avatar-badge" style="background: ${player.color};">
+                            ${player.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div class="player-row-name-block">
+                            <span class="player-row-name">${player.name}</span>
+                            <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                                <span class="badge badge-primary" style="margin-top: 4px;">Annonce : ${bid} pli${bid > 1 ? 's' : ''}</span>
+                                ${isStarter ? '<span class="badge badge-warning" style="margin-top: 4px;"><span class="parole-diamond" style="font-size: 0.85em; margin-right: 2px;">♦</span> Entame le 1er pli</span>' : ''}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; align-items: center;">
+                        <div class="stepper-container">
+                            <button type="button" class="stepper-btn stepper-btn-minus" data-target="trick-player-${pIndex}">−</button>
+                            <input type="number" id="trick-player-${pIndex}" class="stepper-input trick-input" min="0" max="${currentCards}" value="0" data-player-id="${pIndex}">
+                            <button type="button" class="stepper-btn stepper-btn-plus" data-target="trick-player-${pIndex}" data-max="${currentCards}">+</button>
+                        </div>
+                        ${quickChipsHTML}
+                    </div>
+
+                    <div class="player-row-actions">
+                        <span id="trick-feedback-${pIndex}" class="badge badge-neutral">0 pli saisi</span>
+                    </div>
+                `;
+            }
+
+            row.innerHTML = contentHTML;
+            tricksInputsDiv.appendChild(row);
+        });
+
+        // Stepper buttons in tricks phase
+        tricksInputsDiv.querySelectorAll('.stepper-btn-minus').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const input = document.getElementById(btn.dataset.target);
+                if (input) {
+                    const cur = parseInt(input.value, 10) || 0;
+                    input.value = Math.max(0, cur - 1);
+                    updateTotalTricksMade();
+                }
+            });
+        });
+
+        tricksInputsDiv.querySelectorAll('.stepper-btn-plus').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const input = document.getElementById(btn.dataset.target);
+                const max = parseInt(btn.dataset.max, 10);
+                if (input) {
+                    const cur = parseInt(input.value, 10) || 0;
+                    input.value = Math.min(max, cur + 1);
+                    updateTotalTricksMade();
+                }
+            });
+        });
+
+        // Quick chips
+        tricksInputsDiv.querySelectorAll('.trick-quick-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const pid = chip.dataset.playerId;
+                const input = document.getElementById(`trick-player-${pid}`);
+                if (input) {
+                    input.value = chip.dataset.value;
+                    updateTotalTricksMade();
+                }
+            });
+        });
+
+        tricksInputsDiv.querySelectorAll('.trick-input').forEach(input => {
+            input.addEventListener('input', () => {
+                let val = parseInt(input.value, 10);
+                if (isNaN(val)) val = 0;
+                if (val < 0) input.value = 0;
+                if (val > currentCards) input.value = currentCards;
+                updateTotalTricksMade();
+            });
+        });
+
+        updateTotalTricksMade();
+
+        biddingPhaseDiv.style.display = 'none';
+        tricksPhaseDiv.style.display = 'block';
+    }
+
+    function updateTotalTricksMade() {
+        let total = 0;
+        const currentCards = gameState.roundCardSequence[gameState.currentRound];
+        const bidsForRound = gameState.roundHistory[gameState.currentRound]?.bids || {};
+
+        gameState.players.forEach((player, pIndex) => {
+            const bid = bidsForRound[player.name];
+            if (bid !== 'A') {
+                const input = document.getElementById(`trick-player-${pIndex}`);
+                const made = parseInt(input?.value, 10) || 0;
+                total += made;
+
+                const feedback = document.getElementById(`trick-feedback-${pIndex}`);
+                if (feedback) {
+                    if (made === bid) {
+                        feedback.className = 'badge badge-success';
+                        feedback.textContent = `Réussi (+${5 + 5 * made} pts)`;
+                    } else {
+                        const diff = Math.abs(bid - made);
+                        feedback.className = 'badge badge-danger';
+                        feedback.textContent = `Rompu (-${5 + 5 * diff} pts)`;
+                    }
+                }
+            }
+        });
+
+        totalTricksMadeSpan.textContent = total;
+        tricksStrategyBadge.classList.remove('valid', 'over', 'under');
+
+        if (total === currentCards) {
+            tricksStrategyBadge.classList.add('valid');
+            tricksStrategyBadge.innerHTML = `<i class="fas fa-check-circle"></i> Total : <strong>${total}</strong> / ${currentCards} (Valide)`;
+        } else if (total > currentCards) {
+            tricksStrategyBadge.classList.add('over');
+            tricksStrategyBadge.innerHTML = `<i class="fas fa-triangle-exclamation"></i> Total : <strong>${total}</strong> / ${currentCards} (Excédent de ${total - currentCards})`;
+        } else {
+            tricksStrategyBadge.classList.add('under');
+            tricksStrategyBadge.innerHTML = `<i class="fas fa-triangle-exclamation"></i> Total : <strong>${total}</strong> / ${currentCards} (Manque ${currentCards - total})`;
+        }
+
+        // Mise à jour de la puce active (quick chip) pour chaque joueur en phase de levées
+        tricksInputsDiv.querySelectorAll('.round-player-row').forEach(row => {
+            const input = row.querySelector('.trick-input');
+            if (input) {
+                const val = input.value;
+                row.querySelectorAll('.quick-chip').forEach(chip => {
+                    chip.classList.toggle('active', chip.dataset.value === val);
+                });
+            }
+        });
+    }
+
+    // Validation des Levées et Calcul des Scores
+    submitTricksBtn.addEventListener('click', () => {
+        errorTricks.textContent = '';
+        const currentCards = gameState.roundCardSequence[gameState.currentRound];
+        let totalTricks = 0;
+        const currentTricks = {};
+        let allValid = true;
+
+        const bidsForRound = gameState.roundHistory[gameState.currentRound].bids;
+
+        gameState.players.forEach((player, pIndex) => {
+            const bid = bidsForRound[player.name];
+            if (bid === 'A') {
+                currentTricks[player.name] = 0;
+            } else {
+                const input = document.getElementById(`trick-player-${pIndex}`);
+                const val = parseInt(input.value, 10);
+                if (isNaN(val) || val < 0 || val > currentCards) {
+                    allValid = false;
+                }
+                totalTricks += val;
+                currentTricks[player.name] = val;
+            }
+        });
+
+        if (!allValid) {
+            errorTricks.textContent = `Chaque nombre de levées doit être entre 0 et ${currentCards}.`;
+            return;
+        }
+
+        if (totalTricks !== currentCards) {
+            errorTricks.textContent = `Le total des levées saisies (${totalTricks}) doit être exactement égal au nombre de cartes (${currentCards}).`;
+            showToast(`Total levées incorrect : ${totalTricks} au lieu de ${currentCards}`, "warning");
+            return;
+        }
+
+        // Enregistrement des levées
+        gameState.roundHistory[gameState.currentRound].tricks = currentTricks;
+        calculateRoundScores();
+        updateLiveScoreboard();
+
+        // Passage à la manche suivante
+        gameState.currentRound++;
+
+        // Rotation du donneur pour la manche suivante
+        const dealerStep = (gameState.distributionDirection === 'clockwise') ? 1 : -1;
+        gameState.currentDealerIndex = ((gameState.currentDealerIndex + dealerStep) % gameState.numPlayers + gameState.numPlayers) % gameState.numPlayers;
+
+        if (gameState.currentRound >= gameState.totalRounds) {
+            endGame();
+        } else {
+            saveGameState();
+            startGameUI();
+            showToast(`Manche ${gameState.currentRound} terminée et validée !`, "success");
+        }
+    });
+
+    function calculateRoundScores() {
+        const roundData = gameState.roundHistory[gameState.currentRound];
+        roundData.scoresChange = {};
+        roundData.scoresAfter = {};
+
+        gameState.players.forEach(player => {
+            const bid = roundData.bids[player.name];
+            let scoreDelta = 0;
+
+            if (bid === 'A') {
+                player.bidsHistory.push(null);
+                player.tricksHistory.push(null);
+            } else {
+                const tricksWon = roundData.tricks[player.name];
+                player.bidsHistory.push(bid);
+                player.tricksHistory.push(tricksWon);
+
+                if (bid === tricksWon) {
+                    scoreDelta = 5 + (5 * tricksWon);
+                    player.contractsMade++;
+                } else {
+                    const diff = Math.abs(bid - tricksWon);
+                    scoreDelta = -(5 + (5 * diff));
+                    player.contractsBroken++;
+                }
+            }
+
+            player.score += scoreDelta;
+            player.scoresChangeHistory.push(scoreDelta);
+            player.scoresAfterHistory.push(player.score);
+
+            roundData.scoresChange[player.name] = scoreDelta;
+            roundData.scoresAfter[player.name] = player.score;
+        });
+    }
+
+    // --- Correction de la manche précédente (Undo) ---
+    undoRoundBtn.addEventListener('click', handleUndoRound);
+
+    async function handleUndoRound() {
         if (gameState.currentRound === 0) return;
-        if (!confirm("Voulez-vous vraiment annuler les résultats de la dernière manche ?")) return;
+
+        const ok = await showConfirmDialog(
+            "Corriger la dernière manche",
+            `Voulez-vous vraiment annuler et corriger la manche ${gameState.currentRound} ? Tous les scores et états d'abandons associés seront restaurés.`,
+            "Annuler la manche",
+            "btn-warning"
+        );
+        if (!ok) return;
 
         gameState.currentRound--;
         const lastRoundData = gameState.roundHistory.pop();
         const reversalInfo = lastRoundData.reversalInfo;
         const isAscent = gameState.currentRound <= gameState.peakRound;
 
+        // Restaurer le donneur exact enregistré lors de cette manche
+        gameState.currentDealerIndex = lastRoundData.dealerIndex;
+
+        // Annuler l'inversion si elle avait été jouée lors de cette manche
         if (reversalInfo) {
             gameState.distributionDirection = (gameState.distributionDirection === 'clockwise') ? 'counter-clockwise' : 'clockwise';
         }
 
-        gameState.players.forEach((player, playerId) => {
-            player.score -= (lastRoundData.scoresChange[player.name] || 0);
+        // Restauration des scores, compteurs et historiques des joueurs
+        gameState.players.forEach((player, pIndex) => {
+            const delta = lastRoundData.scoresChange[player.name] || 0;
+            player.score -= delta;
+
             player.bidsHistory.pop();
             player.tricksHistory.pop();
+            player.scoresChangeHistory.pop();
+            player.scoresAfterHistory.pop();
 
             const bid = lastRoundData.bids[player.name];
 
-            if (reversalInfo && reversalInfo.playerId === playerId) {
+            // Restauration des coûts d'inversion
+            if (reversalInfo && reversalInfo.playerId === pIndex) {
                 player.reversalsUsed--;
                 player.totalAbandons -= reversalInfo.cost;
                 if (isAscent) player.abandonsUsedAscent -= reversalInfo.cost;
                 else player.abandonsUsedDescent -= reversalInfo.cost;
             }
 
+            // Restauration des abandons
             if (bid === 'A') {
-                if (!reversalInfo || reversalInfo.playerId !== playerId || reversalInfo.cost !== 3) {
+                if (!reversalInfo || reversalInfo.playerId !== pIndex || reversalInfo.cost !== 3) {
                     player.totalAbandons--;
                     if (isAscent) player.abandonsUsedAscent--;
                     else player.abandonsUsedDescent--;
@@ -208,382 +1229,164 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        gameState.currentDealerIndex = (gameState.currentDealerIndex - 1 + gameState.numPlayers) % gameState.numPlayers;
         saveGameState();
         startGameUI();
+        showToast(`Manche ${gameState.currentRound + 1} réouverte pour correction.`, "info");
     }
 
-    function handleCancelGame() {
-        if (confirm("Annuler la partie ? Toute la progression sera perdue.")) {
+    // --- Annuler la partie en cours ---
+    cancelGameBtn.addEventListener('click', async () => {
+        const ok = await showConfirmDialog(
+            "Abandonner la partie",
+            "Voulez-vous vraiment annuler la partie en cours ? Toute la progression sera perdue."
+        );
+        if (ok) {
             clearGameState();
             showScreen('setup-screen');
             generatePlayerNameInputs();
-            checkExistingGame();
+            checkExistingGameBanner();
+            showToast("Partie annulée.", "info");
         }
-    }
-
-    // --- Logique de Jeu ---
-    function startGameUI(isResuming = false) {
-        showScreen('game-screen');
-        if (isResuming && gameState.currentPhase === 'tricks') {
-            setupTricksPhase();
-        } else {
-            if (gameState.currentRound > 0 && !isResuming) {
-                gameState.currentDealerIndex = (gameState.currentDealerIndex + 1) % gameState.numPlayers;
-            }
-            setupBiddingPhase();
-        }
-        updateLiveScoreboard();
-    }
-
-    function setupBiddingPhase() {
-        gameState.currentPhase = 'bidding';
-        gameState.reversalInfoForRound = null;
-        const currentCards = gameState.roundCardSequence[gameState.currentRound];
-        const currentRoundDisplay = gameState.currentRound + 1;
-        roundTitle.textContent = `Manche ${currentRoundDisplay} / ${gameState.totalRounds} (${currentCards} carte${currentCards > 1 ? 's' : ''})`;
-        currentDealerSpan.textContent = gameState.players[gameState.currentDealerIndex].name;
-        distributionDirectionInfoSpan.textContent = (gameState.distributionDirection === 'clockwise') ? "horaire" : "anti-horaire";
-
-        const firstBidderIndex = (gameState.currentDealerIndex + 1) % gameState.numPlayers;
-        bidsInputsDiv.innerHTML = '';
-
-        const playerOrder = Array.from({ length: gameState.numPlayers }, (_, i) => {
-            if (gameState.distributionDirection === 'clockwise') {
-                return (firstBidderIndex + i) % gameState.numPlayers;
-            } else {
-                return (firstBidderIndex - i + gameState.numPlayers * i) % gameState.numPlayers;
-            }
-        });
-
-        playerOrder.forEach((playerIndex, orderIndex) => {
-            const player = gameState.players[playerIndex];
-            const div = document.createElement('div');
-            div.className = 'input-group';
-
-            const isAscent = gameState.currentRound <= gameState.peakRound;
-            const maxAbandons = gameState.gameOptions.abandons;
-            const abandonsUsed = isAscent ? player.abandonsUsedAscent : player.abandonsUsedDescent;
-            const abandonsLeft = maxAbandons - abandonsUsed;
-
-            let controlsHTML = `
-                <span class="parole-indicator">${orderIndex === 0 ? '♦' : '&nbsp;'}</span>
-                <label for="bid-player-${playerIndex}">${player.name}:</label>
-                <input type="number" id="bid-player-${playerIndex}" min="0" max="${currentCards}" value="0" data-player-id="${playerIndex}">`;
-
-            if (maxAbandons > 0 && abandonsLeft > 0) {
-                controlsHTML += `
-                    <div style="margin-left: 15px; display: flex; align-items: center; gap: 5px;">
-                        <input type="checkbox" class="abandon-cb" id="abandon-player-${playerIndex}" data-player-id="${playerIndex}">
-                        <label for="abandon-player-${playerIndex}" style="font-weight: normal; margin-bottom: 0;">Abandonner (${abandonsLeft} restants)</label>
-                    </div>`;
-            }
-
-            if (maxAbandons > 0) {
-                controlsHTML += `<div id="reverse-controls-${playerIndex}" style="margin-left: 10px; display: flex; flex-direction: column; align-items: flex-start;">`;
-                if (abandonsLeft >= 2) {
-                    controlsHTML += `<div><input type="checkbox" class="reverse-cb" data-player-id="${playerIndex}" data-cost="2" id="reverse-cost2-${playerIndex}"><label for="reverse-cost2-${playerIndex}" style="font-weight: normal;"> Inverser (coût 2)</label></div>`;
-                }
-                if (abandonsLeft >= 3) {
-                    controlsHTML += `<div><input type="checkbox" class="reverse-cb" data-player-id="${playerIndex}" data-cost="3" id="reverse-cost3-${playerIndex}"><label for="reverse-cost3-${playerIndex}" style="font-weight: normal;"> Inverser + Abandonner (coût 3)</label></div>`;
-                }
-                controlsHTML += `</div>`;
-            }
-
-            div.innerHTML = controlsHTML;
-            bidsInputsDiv.appendChild(div);
-        });
-
-        bidsInputsDiv.querySelectorAll('input[type="number"]').forEach(i => i.addEventListener('input', updateTotalBids));
-        bidsInputsDiv.querySelectorAll('.abandon-cb').forEach(cb => cb.addEventListener('change', handleAbandonChange));
-        bidsInputsDiv.querySelectorAll('.reverse-cb').forEach(cb => cb.addEventListener('change', handleReverseChange));
-
-        updateTotalBids();
-        enforceRoundPlayerLimits();
-        biddingPhaseDiv.style.display = 'block';
-        tricksPhaseDiv.style.display = 'none';
-        errorBids.textContent = '';
-        undoRoundBtn.style.display = gameState.currentRound > 0 ? 'inline-flex' : 'none';
-    }
-
-    function handleReverseChange(event) {
-        const reverseCheckbox = event.target;
-        const playerId = parseInt(reverseCheckbox.dataset.playerId);
-        const cost = parseInt(reverseCheckbox.dataset.cost);
-
-        // Uncheck other reverse options for the same player
-        bidsInputsDiv.querySelectorAll(`.reverse-cb[data-player-id="${playerId}"]`).forEach(cb => {
-            if (cb !== reverseCheckbox) cb.checked = false;
-        });
-
-        // If a reversal is checked
-        if (reverseCheckbox.checked) {
-            gameState.reversalInfoForRound = { playerId, cost };
-            // Uncheck and disable all other players' reversal options
-            bidsInputsDiv.querySelectorAll('.reverse-cb').forEach(cb => {
-                if (parseInt(cb.dataset.playerId) !== playerId) {
-                    cb.checked = false;
-                    cb.disabled = true;
-                }
-            });
-            // If combo, check the main abandon box and disable it
-            const abandonCheckbox = document.getElementById(`abandon-player-${playerId}`);
-            if (cost === 3 && abandonCheckbox) {
-                abandonCheckbox.checked = true;
-                abandonCheckbox.disabled = true; // Lock it in
-                handleAbandonChange({ target: abandonCheckbox });
-            }
-        } else { // If a reversal is unchecked
-            gameState.reversalInfoForRound = null;
-            // Re-enable all reversal options (based on abandons left)
-            bidsInputsDiv.querySelectorAll('.reverse-cb').forEach(cb => cb.disabled = false);
-            // If combo, uncheck the main abandon box and re-enable it
-            const abandonCheckbox = document.getElementById(`abandon-player-${playerId}`);
-            if (cost === 3 && abandonCheckbox) {
-                abandonCheckbox.checked = false;
-                abandonCheckbox.disabled = false;
-                handleAbandonChange({ target: abandonCheckbox });
-            }
-        }
-        enforceRoundPlayerLimits();
-    }
-
-
-    function handleAbandonChange(event) {
-        const abandonCheckbox = event.target;
-        const playerId = parseInt(abandonCheckbox.dataset.playerId);
-        const input = document.getElementById(`bid-player-${playerId}`);
-        const group = abandonCheckbox.closest('.input-group');
-
-        if (abandonCheckbox.checked) {
-            input.disabled = true;
-            input.value = "0";
-            group.classList.add('abandoned');
-        } else {
-            // Prevent unchecking if it's part of a locked-in reversal combo
-            if (gameState.reversalInfoForRound?.playerId === playerId && gameState.reversalInfoForRound?.cost === 3) {
-                abandonCheckbox.checked = true;
-                return;
-            }
-            input.disabled = false;
-            group.classList.remove('abandoned');
-        }
-        updateTotalBids();
-        enforceRoundPlayerLimits();
-    }
-
-    function enforceRoundPlayerLimits() {
-        let abandonedCount = 0;
-        bidsInputsDiv.querySelectorAll('.abandon-cb').forEach(cb => {
-            if (cb.checked) abandonedCount++;
-        });
-
-        // Rule: At least two players must play.
-        if (gameState.numPlayers - abandonedCount <= 2) {
-            bidsInputsDiv.querySelectorAll('.abandon-cb:not(:checked)').forEach(cb => cb.disabled = true);
-        } else {
-            bidsInputsDiv.querySelectorAll('.abandon-cb').forEach(cb => {
-                // re-enable unless it's locked by a reversal
-                const playerId = parseInt(cb.dataset.playerId);
-                if (!gameState.reversalInfoForRound || gameState.reversalInfoForRound.playerId !== playerId || gameState.reversalInfoForRound.cost !== 3) {
-                    cb.disabled = false;
-                }
-            });
-        }
-    }
-
-    function updateTotalBids() {
-        let total = 0;
-        bidsInputsDiv.querySelectorAll('input[type="number"]:not(:disabled)').forEach(input => {
-            total += parseInt(input.value) || 0;
-        });
-        totalBidsSpan.textContent = total;
-    }
-
-    submitBidsBtn.addEventListener('click', () => {
-        errorBids.textContent = '';
-        const currentCards = gameState.roundCardSequence[gameState.currentRound];
-        const currentBids = {};
-        const abandonedPlayerIndexes = new Set();
-
-        bidsInputsDiv.querySelectorAll('.abandon-cb:checked').forEach(cb => abandonedPlayerIndexes.add(parseInt(cb.dataset.playerId)));
-
-        if (gameState.numPlayers > 2 && gameState.players.length - abandonedPlayerIndexes.size < 2) {
-            errorBids.textContent = "Au moins deux joueurs doivent participer à la manche.";
-            return;
-        }
-
-        let allBidsValid = true;
-        gameState.players.forEach((player, playerId) => {
-            if (abandonedPlayerIndexes.has(playerId)) {
-                currentBids[player.name] = 'A';
-            } else {
-                const input = document.getElementById(`bid-player-${playerId}`);
-                const bidValue = parseInt(input.value);
-                if (isNaN(bidValue) || bidValue < 0 || bidValue > currentCards) allBidsValid = false;
-                currentBids[player.name] = bidValue;
-            }
-        });
-
-        if (!allBidsValid) {
-            errorBids.textContent = `Les annonces doivent être entre 0 et ${currentCards}.`;
-            return;
-        }
-
-        const isAscent = gameState.currentRound <= gameState.peakRound;
-
-        if (gameState.reversalInfoForRound) {
-            const { playerId, cost } = gameState.reversalInfoForRound;
-            const player = gameState.players[playerId];
-            player.reversalsUsed++;
-            player.totalAbandons += cost;
-            if (isAscent) player.abandonsUsedAscent += cost;
-            else player.abandonsUsedDescent += cost;
-            gameState.distributionDirection = (gameState.distributionDirection === 'clockwise') ? 'counter-clockwise' : 'clockwise';
-        }
-
-        abandonedPlayerIndexes.forEach(playerId => {
-            // Only count abandon cost if it wasn't part of a combo
-            if (!gameState.reversalInfoForRound || gameState.reversalInfoForRound.playerId !== playerId || gameState.reversalInfoForRound.cost !== 3) {
-                const player = gameState.players[playerId];
-                player.totalAbandons++;
-                if (isAscent) player.abandonsUsedAscent++;
-                else player.abandonsUsedDescent++;
-            }
-        });
-
-        const roundData = {
-            roundNum: gameState.currentRound + 1,
-            cards: currentCards,
-            dealer: gameState.players[gameState.currentDealerIndex].name,
-            bids: currentBids,
-            reversalInfo: gameState.reversalInfoForRound
-        };
-        gameState.roundHistory[gameState.currentRound] = roundData;
-
-        setupTricksPhase();
     });
 
-    function setupTricksPhase() {
-        gameState.currentPhase = 'tricks';
-        const currentCards = gameState.roundCardSequence[gameState.currentRound];
-        const bidsForRound = gameState.roundHistory[gameState.currentRound].bids;
-
-        tricksInputsDiv.innerHTML = '';
-        gameState.players.forEach((player, index) => {
-            const bid = bidsForRound[player.name];
-            const div = document.createElement('div');
-            div.className = 'input-group';
-            if (bid === 'A') {
-                div.innerHTML = `<span class="parole-indicator">&nbsp;</span><label>${player.name}:</label> <em>(A abandonné)</em>`;
-            } else {
-                div.innerHTML = `
-                    <span class="parole-indicator">&nbsp;</span>
-                    <label for="trick-player-${index}">${player.name} (Annonce: ${bid}):</label>
-                    <input type="number" id="trick-player-${index}" min="0" max="${currentCards}" value="0" data-player-id="${index}">
-                `;
-            }
-            tricksInputsDiv.appendChild(div);
-        });
-
-        tricksInputsDiv.querySelectorAll('input[type="number"]').forEach(i => i.addEventListener('input', updateTotalTricksMade));
-        cardsInRoundDisplayTricksSpan.textContent = currentCards.toString();
-        updateTotalTricksMade();
-        biddingPhaseDiv.style.display = 'none';
-        tricksPhaseDiv.style.display = 'block';
-        errorTricks.textContent = '';
-    }
-
-    function updateTotalTricksMade() {
-        let total = 0;
-        tricksInputsDiv.querySelectorAll('input[type="number"]').forEach(input => {
-            total += parseInt(input.value) || 0;
-        });
-        totalTricksMadeSpan.textContent = total;
-    }
-
-    submitTricksBtn.addEventListener('click', () => {
-        errorTricks.textContent = '';
-        const currentCards = gameState.roundCardSequence[gameState.currentRound];
-        let totalTricks = 0;
-        const currentTricks = {};
-        let allTricksValid = true;
-
-        gameState.players.forEach((player, playerId) => {
-            const bid = gameState.roundHistory[gameState.currentRound].bids[player.name];
-            if (bid === 'A') {
-                currentTricks[player.name] = 0;
-            } else {
-                const input = document.getElementById(`trick-player-${playerId}`);
-                const tricksValue = parseInt(input.value);
-                if (isNaN(tricksValue) || tricksValue < 0 || tricksValue > currentCards) allTricksValid = false;
-                totalTricks += tricksValue;
-                currentTricks[player.name] = tricksValue;
-            }
-        });
-
-        if (!allTricksValid) {
-            errorTricks.textContent = `Les levées doivent être entre 0 et ${currentCards}.`;
-            return;
-        }
-
-        if (totalTricks !== currentCards) {
-            errorTricks.textContent = `Le total des levées (${totalTricks}) doit être égal au nombre de cartes (${currentCards}).`;
-            return;
-        }
-
-        gameState.roundHistory[gameState.currentRound].tricks = currentTricks;
-        calculateRoundScores();
-        updateLiveScoreboard();
-
-        gameState.currentRound++;
-        if (gameState.currentRound >= gameState.totalRounds) {
-            endGame();
-        } else {
-            startGameUI();
-        }
-        saveGameState();
-    });
-
-    function calculateRoundScores() {
-        const roundData = gameState.roundHistory[gameState.currentRound];
-        roundData.scoresChange = {};
-        gameState.players.forEach(player => {
-            const bid = roundData.bids[player.name];
-            let scoreChange = 0;
-            if (bid === 'A') {
-                player.bidsHistory.push(null);
-                player.tricksHistory.push(null);
-            } else {
-                const tricksWon = roundData.tricks[player.name];
-                player.bidsHistory.push(bid);
-                player.tricksHistory.push(tricksWon);
-                if (bid === tricksWon) {
-                    scoreChange = 5 + (5 * tricksWon);
-                    player.contractsMade++;
-                } else {
-                    const diff = Math.abs(bid - tricksWon);
-                    scoreChange = -(5 + (5 * diff));
-                    player.contractsBroken++;
-                }
-            }
-            player.score += scoreChange;
-            roundData.scoresChange[player.name] = scoreChange;
-        });
-    }
-
+    // --- Tableau des Scores en direct (Leaderboard) ---
     function updateLiveScoreboard() {
         scoresTbody.innerHTML = '';
-        gameState.players.forEach(player => {
+        const sorted = [...gameState.players].sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            return a.contractsBroken - b.contractsBroken; // Départage par moins de contrats rompus
+        });
+
+        const isAscent = gameState.currentRound <= gameState.peakRound;
+        const maxAbandons = gameState.gameOptions.abandons;
+
+        sorted.forEach((player, rankIndex) => {
             const tr = scoresTbody.insertRow();
-            tr.insertCell().textContent = player.name;
-            tr.insertCell().textContent = player.score;
+            const lastDelta = player.scoresChangeHistory[player.scoresChangeHistory.length - 1];
+
+            let rankHTML = '';
+            if (rankIndex === 0) rankHTML = `<span class="rank-badge rank-1">🥇</span>`;
+            else if (rankIndex === 1) rankHTML = `<span class="rank-badge rank-2">🥈</span>`;
+            else if (rankIndex === 2) rankHTML = `<span class="rank-badge rank-3">🥉</span>`;
+            else rankHTML = `<span class="rank-badge">${rankIndex + 1}</span>`;
+
+            let deltaHTML = '';
+            if (lastDelta !== undefined) {
+                if (lastDelta > 0) deltaHTML = `<span class="delta-badge delta-positive">+${lastDelta}</span>`;
+                else if (lastDelta < 0) deltaHTML = `<span class="delta-badge delta-negative">${lastDelta}</span>`;
+                else deltaHTML = `<span class="delta-badge delta-neutral">0</span>`;
+            }
+
+            const currentPhaseAbandonsUsed = isAscent ? player.abandonsUsedAscent : player.abandonsUsedDescent;
+            const abandonsLeft = maxAbandons > 0 ? (maxAbandons - currentPhaseAbandonsUsed) : 0;
+
+            tr.innerHTML = `
+                <td>${rankHTML}</td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: ${player.color};"></span>
+                        <strong>${player.name}</strong>
+                    </div>
+                </td>
+                <td><strong>${player.score}</strong> ${deltaHTML}</td>
+                <td><span style="color: var(--success); font-weight: 700;">${player.contractsMade}</span> / <span style="color: var(--danger); font-weight: 700;">${player.contractsBroken}</span></td>
+                <td>${maxAbandons > 0 ? `${abandonsLeft} restants` : '-'}</td>
+            `;
         });
     }
 
-    // --- Fin de Partie ---
+    // --- Feuille de Marque Complète (Modal) ---
+    function renderFullScoreSheet() {
+        fullScoresheetThead.innerHTML = '';
+        fullScoresheetTbody.innerHTML = '';
+
+        if (!gameState.roundHistory || gameState.roundHistory.length === 0) {
+            fullScoresheetTbody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 24px; color: var(--text-muted);">Aucune manche terminée pour le moment.</td></tr>`;
+            return;
+        }
+
+        // Header
+        let headerHTML = `
+            <tr>
+                <th>Manche</th>
+                <th>Cartes</th>
+                <th>Donneur</th>
+        `;
+        gameState.players.forEach(p => {
+            headerHTML += `<th colspan="3" style="border-left: 2px solid var(--border-subtle);">${p.name}</th>`;
+        });
+        headerHTML += `</tr><tr><th></th><th></th><th></th>`;
+        gameState.players.forEach(() => {
+            headerHTML += `<th style="font-size: 0.75rem; border-left: 2px solid var(--border-subtle);">Ann.</th><th style="font-size: 0.75rem;">Lev.</th><th style="font-size: 0.75rem;">Score</th>`;
+        });
+        headerHTML += `</tr>`;
+        fullScoresheetThead.innerHTML = headerHTML;
+
+        // Rows
+        gameState.roundHistory.forEach(r => {
+            const tr = document.createElement('tr');
+            let rowHTML = `
+                <td><strong>M${r.roundNum}</strong></td>
+                <td>${r.cards}</td>
+                <td>${r.dealerName}</td>
+            `;
+
+            gameState.players.forEach(p => {
+                const bid = r.bids ? r.bids[p.name] : '-';
+                const trick = r.tricks ? r.tricks[p.name] : '-';
+                const delta = r.scoresChange ? r.scoresChange[p.name] : 0;
+                const scoreAfter = r.scoresAfter ? r.scoresAfter[p.name] : '-';
+
+                let deltaColor = 'inherit';
+                if (delta > 0) deltaColor = 'var(--success)';
+                else if (delta < 0) deltaColor = 'var(--danger)';
+
+                rowHTML += `
+                    <td style="border-left: 2px solid var(--border-subtle);">${bid === 'A' ? '<span class="badge badge-neutral" style="padding: 2px 6px;">A</span>' : bid}</td>
+                    <td>${bid === 'A' ? '-' : trick}</td>
+                    <td style="font-weight: 700; color: ${deltaColor};">${scoreAfter}</td>
+                `;
+            });
+            tr.innerHTML = rowHTML;
+            fullScoresheetTbody.appendChild(tr);
+        });
+    }
+
+    openScoresheetBtn.addEventListener('click', () => {
+        renderFullScoreSheet();
+        scoresheetModal.classList.add('active');
+    });
+
+    endgameScoresheetBtn.addEventListener('click', () => {
+        renderFullScoreSheet();
+        scoresheetModal.classList.add('active');
+    });
+
+    quickRulesBtn.addEventListener('click', () => rulesModal.classList.add('active'));
+
+    document.querySelectorAll('.close-modal-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.dataset.modal;
+            if (targetId) document.getElementById(targetId)?.classList.remove('active');
+        });
+    });
+
+    document.querySelectorAll('.modal-overlay').forEach(modal => {
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.classList.remove('active');
+        });
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+        }
+    });
+
+    // --- Fin de Partie & Podium ---
     function endGame() {
-        if (gameState.gameOptions.bonus) {
+        // Calcul du Bonus de Perfection (si activé et 5 abandons)
+        if (gameState.gameOptions.bonus && gameState.gameOptions.abandons === 5) {
             gameState.players.forEach(player => {
                 if (player.totalAbandons === 10) {
                     if (player.contractsBroken === 0) player.bonusPoints = 60;
@@ -595,462 +1398,888 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         showScreen('end-game-screen');
-        const sortedPlayers = [...gameState.players].sort((a, b) => b.score - a.score);
-        winnerNameSpan.textContent = `${sortedPlayers[0].name} (avec ${sortedPlayers[0].score} points)`;
 
+        // Tri des joueurs selon les règles officielles (Score > moins de rompus > plus de réussis)
+        const sortedPlayers = [...gameState.players].sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            if (a.contractsBroken !== b.contractsBroken) return a.contractsBroken - b.contractsBroken;
+            return b.contractsMade - a.contractsMade;
+        });
+
+        const winner = sortedPlayers[0];
+        winnerNameSpan.textContent = `${winner.name} (${winner.score} pts)`;
+
+        // Rendu du Podium (Top 3)
+        podiumSection.innerHTML = '';
+        const podiumOrder = [];
+        if (sortedPlayers.length >= 2) podiumOrder.push({ p: sortedPlayers[1], rank: 2 });
+        if (sortedPlayers.length >= 1) podiumOrder.push({ p: sortedPlayers[0], rank: 1 });
+        if (sortedPlayers.length >= 3) podiumOrder.push({ p: sortedPlayers[2], rank: 3 });
+
+        podiumOrder.forEach(item => {
+            const col = document.createElement('div');
+            col.className = `podium-column podium-${item.rank}`;
+            col.innerHTML = `
+                <div class="podium-avatar-card">
+                    ${item.rank === 1 ? '<i class="fas fa-crown podium-crown"></i>' : ''}
+                    <div class="player-avatar-badge" style="background: ${item.p.color}; margin: 0 auto;">
+                        ${item.p.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div class="podium-name">${item.p.name}</div>
+                    <div class="podium-score">${item.p.score} pts</div>
+                </div>
+                <div class="podium-pedestal">${item.rank}</div>
+            `;
+            podiumSection.appendChild(col);
+        });
+
+        // Badges d'honneur
+        renderHonors(sortedPlayers);
+
+        // Tableau récapitulatif
         finalScoresTbody.innerHTML = '';
-        sortedPlayers.forEach(player => {
+        sortedPlayers.forEach((player, index) => {
             const tr = finalScoresTbody.insertRow();
-            tr.insertCell().textContent = player.name;
-            tr.insertCell().textContent = player.score;
-            tr.insertCell().textContent = player.contractsMade;
-            tr.insertCell().textContent = player.contractsBroken;
-            tr.insertCell().textContent = player.totalAbandons;
-            tr.insertCell().textContent = player.reversalsUsed;
-            tr.insertCell().textContent = player.bonusPoints > 0 ? `+${player.bonusPoints}` : '0';
+            tr.innerHTML = `
+                <td><strong>#${index + 1}</strong></td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: ${player.color};"></span>
+                        <strong>${player.name}</strong>
+                    </div>
+                </td>
+                <td style="font-weight: 800; color: var(--primary); font-size: 1.05rem;">${player.score}</td>
+                <td style="color: var(--success); font-weight: 700;">${player.contractsMade}</td>
+                <td style="color: var(--danger); font-weight: 700;">${player.contractsBroken}</td>
+                <td>${player.totalAbandons}</td>
+                <td>${player.reversalsUsed}</td>
+                <td>${player.bonusPoints > 0 ? `<span class="badge badge-warning">+${player.bonusPoints}</span>` : '0'}</td>
+            `;
         });
 
         generateCharts();
+        clearGameState(); // La partie est terminée
+
+        // Confettis de célébration
+        if (typeof confetti === 'function') {
+            confetti({
+                particleCount: 120,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
+            setTimeout(() => {
+                confetti({
+                    particleCount: 80,
+                    angle: 60,
+                    spread: 55,
+                    origin: { x: 0 }
+                });
+                confetti({
+                    particleCount: 80,
+                    angle: 120,
+                    spread: 55,
+                    origin: { x: 1 }
+                });
+            }, 300);
+        }
     }
 
+    function renderHonors(sorted) {
+        honorsContainer.innerHTML = '';
+
+        // Tireur d'élite (meilleur taux de contrats réussis)
+        const bestAccuracy = [...sorted].sort((a, b) => {
+            const rateA = a.contractsMade / Math.max(1, a.contractsMade + a.contractsBroken);
+            const rateB = b.contractsMade / Math.max(1, b.contractsMade + b.contractsBroken);
+            return rateB - rateA;
+        })[0];
+
+        // Stratège de l'inversion
+        const mostReversals = [...sorted].sort((a, b) => b.reversalsUsed - a.reversalsUsed)[0];
+
+        // Maître des abandons
+        const mostAbandons = [...sorted].sort((a, b) => b.totalAbandons - a.totalAbandons)[0];
+
+        const cards = [
+            {
+                icon: 'crosshairs',
+                title: 'Tireur d\'Élite',
+                player: bestAccuracy.name,
+                desc: `${bestAccuracy.contractsMade} contrats réussis`
+            }
+        ];
+
+        if (mostReversals.reversalsUsed > 0) {
+            cards.push({
+                icon: 'rotate',
+                title: 'Maître de l\'Inversion',
+                player: mostReversals.name,
+                desc: `${mostReversals.reversalsUsed} inversion${mostReversals.reversalsUsed > 1 ? 's' : ''}`
+            });
+        }
+
+        if (mostAbandons.totalAbandons > 0) {
+            cards.push({
+                icon: 'shield-alt',
+                title: 'Esquive Parfaite',
+                player: mostAbandons.name,
+                desc: `${mostAbandons.totalAbandons} abandons utilisés`
+            });
+        }
+
+        sorted.forEach(p => {
+            if (p.bonusPoints > 0) {
+                cards.push({
+                    icon: 'gem',
+                    title: 'Bonus de Perfection',
+                    player: p.name,
+                    desc: `+${p.bonusPoints} points remportés`
+                });
+            }
+        });
+
+        cards.forEach(c => {
+            const el = document.createElement('div');
+            el.className = 'honor-card';
+            el.innerHTML = `
+                <div class="honor-icon"><i class="fas fa-${c.icon}"></i></div>
+                <div>
+                    <div class="honor-title">${c.title}</div>
+                    <div class="honor-player">${c.player}</div>
+                    <div style="font-size: 0.775rem; color: var(--text-muted);">${c.desc}</div>
+                </div>
+            `;
+            honorsContainer.appendChild(el);
+        });
+    }
+
+    // --- Graphiques Chart.js Modernes & Adaptatifs ---
     function generateCharts() {
         if (scoreEvolutionChartInstance) scoreEvolutionChartInstance.destroy();
         if (contractsChartInstance) contractsChartInstance.destroy();
 
-        const labels = Array.from({ length: gameState.totalRounds }, (_, i) => `Manche ${i + 1}`);
+        const isDark = document.body.classList.contains('dark-mode');
+        const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)';
+        const textColor = isDark ? '#94a3b8' : '#64748b';
+
+        // 1. Évolution des scores
+        const roundLabels = Array.from({ length: gameState.totalRounds }, (_, i) => `M${i + 1}`);
+
         const datasetsScore = gameState.players.map(player => {
-            const scoresOverTime = [];
-            let currentScore = 0;
-            gameState.roundHistory.forEach(round => {
-                currentScore += (round.scoresChange[player.name] || 0);
-                scoresOverTime.push(currentScore);
+            const dataPoints = [];
+            let running = 0;
+            gameState.roundHistory.forEach(r => {
+                running += (r.scoresChange ? (r.scoresChange[player.name] || 0) : 0);
+                dataPoints.push(running);
             });
-            if (player.bonusPoints > 0) scoresOverTime[scoresOverTime.length - 1] += player.bonusPoints;
+            if (player.bonusPoints > 0 && dataPoints.length > 0) {
+                dataPoints[dataPoints.length - 1] += player.bonusPoints;
+            }
 
             return {
-                label: player.name, data: scoresOverTime, borderColor: getRandomColor(), tension: 0.1, fill: false
+                label: player.name,
+                data: dataPoints,
+                borderColor: player.color,
+                backgroundColor: player.color + '22',
+                borderWidth: 3,
+                tension: 0.25,
+                fill: false,
+                pointRadius: 3,
+                pointHoverRadius: 6
             };
         });
 
-        if (scoreEvolutionChartCtx) {
-            scoreEvolutionChartInstance = new Chart(scoreEvolutionChartCtx, {
-                type: 'line', data: { labels, datasets: datasetsScore },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Évolution des Scores' } } }
+        const scoreCanvas = document.getElementById('score-evolution-chart');
+        if (scoreCanvas && window.Chart) {
+            scoreEvolutionChartInstance = new Chart(scoreCanvas, {
+                type: 'line',
+                data: { labels: roundLabels, datasets: datasetsScore },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { labels: { color: textColor, font: { family: 'Outfit', weight: '600' } } },
+                        tooltip: { padding: 10, cornerRadius: 8 }
+                    },
+                    scales: {
+                        x: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'Outfit' } } },
+                        y: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'Outfit' } } }
+                    }
+                }
             });
         }
 
+        // 2. Performance des contrats (Bar chart)
         const contractsData = {
             labels: gameState.players.map(p => p.name),
             datasets: [
-                { label: 'Contrats Réussis', data: gameState.players.map(p => p.contractsMade), backgroundColor: '#10b981' },
-                { label: 'Contrats Rompus', data: gameState.players.map(p => p.contractsBroken), backgroundColor: '#ef4444' }
+                {
+                    label: 'Contrats Réussis',
+                    data: gameState.players.map(p => p.contractsMade),
+                    backgroundColor: '#10b981',
+                    borderRadius: 6
+                },
+                {
+                    label: 'Contrats Rompus',
+                    data: gameState.players.map(p => p.contractsBroken),
+                    backgroundColor: '#ef4444',
+                    borderRadius: 6
+                }
             ]
         };
-        if (contractsChartCtx) {
-            contractsChartInstance = new Chart(contractsChartCtx, {
-                type: 'bar', data: contractsData,
-                options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Performance des Contrats' } }, scales: { y: { beginAtZero: true } } }
+
+        const contractsCanvas = document.getElementById('contracts-chart');
+        if (contractsCanvas && window.Chart) {
+            contractsChartInstance = new Chart(contractsCanvas, {
+                type: 'bar',
+                data: contractsData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: textColor, font: { family: 'Outfit', weight: '600' } } }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: textColor, font: { family: 'Outfit' } } },
+                        y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'Outfit' }, precision: 0 } }
+                    }
+                }
             });
         }
     }
 
-    function getRandomColor() {
-        const colors = [
-            '#6366f1', // Indigo 500
-            '#8b5cf6', // Violet 500
-            '#ec4899', // Pink 500
-            '#06b6d4', // Cyan 500
-            '#10b981', // Emerald 500
-            '#f59e0b', // Amber 500
-            '#3b82f6', // Blue 500
-            '#f43f5e'  // Rose 500
-        ];
-        return colors[Math.floor(Math.random() * colors.length)];
-    }
-
+    // --- Export PDF Professionnel et Net ---
     exportPdfBtn.addEventListener('click', () => {
+        showToast("Génération du rapport PDF en cours...", "info");
+
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF('p', 'pt', 'a4');
-        const margin = 40;
+        const margin = 36;
         const pageWidth = pdf.internal.pageSize.getWidth();
         const pageHeight = pdf.internal.pageSize.getHeight();
         let currentY = margin;
 
-        // Titre
+        // ==========================================
+        // PAGE 1 : PALMARÈS DU TOURNOI & GRAPHIQUES
+        // ==========================================
+
+        // 1. Bannière En-tête de Luxe (Indigo & Obsidian)
+        pdf.setFillColor(15, 23, 42); // Slate 900
+        pdf.rect(0, 0, pageWidth, 68, 'F');
+        pdf.setFillColor(99, 102, 241); // Indigo accent bar
+        pdf.rect(0, 64, pageWidth, 4, 'F');
+
+        pdf.setTextColor(255, 255, 255);
         pdf.setFontSize(18);
-        pdf.text("Récapitulatif Partie d'Escalier", pageWidth / 2, currentY, { align: 'center' });
-        currentY += 28;
+        pdf.setFont('helvetica', 'bold');
+        pdf.text("UPDOWN (ESCALIER) — RAPPORT OFFICIEL", pageWidth / 2, 34, { align: 'center' });
 
-        // 1) Tableau des scores finaux
-        const finalScoresHeader = [['Joueur', 'Score', 'Réussis', 'Rompus', 'Abandons', 'Inversions', 'Bonus']];
-        const finalScoresBody = [...gameState.players].sort((a, b) => b.score - a.score).map(p =>
-            [p.name, p.score, p.contractsMade, p.contractsBroken, p.totalAbandons, p.reversalsUsed, p.bonusPoints]
-        );
-        pdf.autoTable({
-            startY: currentY,
-            head: finalScoresHeader,
-            body: finalScoresBody,
-            theme: 'striped',
-            headStyles: { fillColor: [0, 123, 255] },
-            styles: { fontSize: 10 }
+        pdf.setFontSize(9);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setTextColor(148, 163, 184); // Slate 400
+        pdf.text("Feuille d'arbitrage officiel et analyse de performance de match", pageWidth / 2, 50, { align: 'center' });
+
+        currentY = 82;
+
+        // Métadonnées du match
+        pdf.setTextColor(71, 85, 105);
+        pdf.setFontSize(8.5);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(`Date : ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`, margin, currentY);
+        pdf.text(`Table : ${gameState.numPlayers} Joueurs  |  ${gameState.totalRounds} Manches  |  Abandons : ${gameState.gameOptions.abandons}/phase  |  Bonus : ${gameState.gameOptions.bonus ? 'Activé' : 'Désactivé'}`, pageWidth - margin, currentY, { align: 'right' });
+        currentY += 14;
+
+        // 2. Encadré Vainqueur Spotlight (Golden Champion Card)
+        const sorted = [...gameState.players].sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            if (a.contractsBroken !== b.contractsBroken) return a.contractsBroken - b.contractsBroken;
+            return b.contractsMade - a.contractsMade;
         });
-        currentY = (pdf.previousAutoTable && pdf.previousAutoTable.finalY) ? pdf.previousAutoTable.finalY + 18 : currentY + 18;
+        const winner = sorted[0];
 
-        // 2) Tableau détaillé manche par manche (une ligne par joueur/par manche)
-        const roundsRows = [];
-        // Si roundHistory vide, ajouter info
-        if (!gameState.roundHistory || gameState.roundHistory.length === 0) {
-            roundsRows.push(['-', '-', '-', '-', '-', '-', '-', '-']);
-        } else {
-            gameState.roundHistory.forEach((round) => {
-                const roundNum = round.roundNum ?? '-';
-                const cards = round.cards ?? '-';
-                const dealer = round.dealer ?? '-';
-                const reversalText = (round.reversalInfo && gameState.players[round.reversalInfo.playerId])
-                    ? `${gameState.players[round.reversalInfo.playerId].name} (coût ${round.reversalInfo.cost})`
-                    : '';
-                gameState.players.forEach(player => {
-                    const bid = round.bids ? (round.bids[player.name] ?? '') : '';
-                    const tricks = round.tricks ? (round.tricks[player.name] ?? '') : '';
-                    const scoreChange = round.scoresChange ? (round.scoresChange[player.name] ?? '') : '';
-                    roundsRows.push([roundNum, cards, dealer, player.name, bid === 'A' ? 'A' : bid, tricks, scoreChange, reversalText]);
-                });
-            });
-        }
+        pdf.setFillColor(254, 243, 199); // Amber light
+        pdf.setDrawColor(245, 158, 11); // Amber 500
+        pdf.setLineWidth(1.5);
+        pdf.roundedRect(margin, currentY, pageWidth - margin * 2, 42, 6, 6, 'FD');
+
+        pdf.setTextColor(180, 83, 9); // Amber 700
+        pdf.setFontSize(11);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(`CHAMPION DE LA PARTIE : ${winner.name.toUpperCase()} (1ère place)`, margin + 14, currentY + 18);
+
+        pdf.setFontSize(8.5);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setTextColor(120, 53, 15);
+        const winAccuracy = Math.round((winner.contractsMade / Math.max(1, winner.contractsMade + winner.contractsBroken)) * 100);
+        pdf.text(`Score Final : ${winner.score} pts   |   Contrats : ${winner.contractsMade} réussis / ${winner.contractsBroken} rompus (${winAccuracy}%)   |   Abandons : ${winner.totalAbandons}   |   Bonus : +${winner.bonusPoints} pts`, margin + 14, currentY + 32);
+
+        currentY += 54;
+
+        // 3. Tableau Officiel des Scores Finaux
+        const finalHeaders = [['Rang', 'Joueur', 'Score Final', 'Contrats Réussis', 'Contrats Rompus', 'Précision', 'Abandons', 'Inversions', 'Bonus']];
+        const finalBody = sorted.map((p, idx) => {
+            let rankLabel = `#${idx + 1}`;
+            if (idx === 0) rankLabel = '#1 (Or)';
+            else if (idx === 1) rankLabel = '#2 (Argent)';
+            else if (idx === 2) rankLabel = '#3 (Bronze)';
+
+            const acc = Math.round((p.contractsMade / Math.max(1, p.contractsMade + p.contractsBroken)) * 100);
+
+            return [
+                rankLabel,
+                p.name,
+                `${p.score} pts`,
+                p.contractsMade,
+                p.contractsBroken,
+                `${acc}%`,
+                p.totalAbandons,
+                p.reversalsUsed,
+                p.bonusPoints > 0 ? `+${p.bonusPoints}` : '-'
+            ];
+        });
 
         pdf.autoTable({
             startY: currentY,
-            head: [['Manche', 'Cartes', 'Donneur', 'Joueur', 'Annonce', 'Levées', 'Delta', 'Inversion']],
-            body: roundsRows,
+            head: finalHeaders,
+            body: finalBody,
             theme: 'grid',
-            styles: { fontSize: 8, cellPadding: 4 },
-            headStyles: { fillColor: [40, 40, 40] },
+            headStyles: {
+                fillColor: [79, 70, 229], // Indigo 600
+                textColor: [255, 255, 255],
+                fontSize: 8.5,
+                fontStyle: 'bold',
+                halign: 'center',
+                cellPadding: 5
+            },
+            bodyStyles: {
+                fontSize: 8,
+                textColor: [30, 41, 59],
+                halign: 'center',
+                cellPadding: 4.5
+            },
             columnStyles: {
-                0: { cellWidth: 36 }, // Manche
-                1: { cellWidth: 36 }, // Cartes
-                2: { cellWidth: 70 }, // Donneur
-                3: { cellWidth: 80 }, // Joueur
-                4: { cellWidth: 50 }, // Annonce
-                5: { cellWidth: 50 }, // Levées
-                6: { cellWidth: 50 }, // Delta
-                7: { cellWidth: 120 } // Inversion
-            }
+                0: { halign: 'center', fontStyle: 'bold', cellWidth: 55 },
+                1: { halign: 'left', fontStyle: 'bold', cellWidth: 85 },
+                2: { fontStyle: 'bold', textColor: [79, 70, 229] },
+                3: { textColor: [16, 185, 129], fontStyle: 'bold' },
+                4: { textColor: [239, 68, 68], fontStyle: 'bold' }
+            },
+            alternateRowStyles: { fillColor: [248, 250, 252] }
         });
-        currentY = (pdf.previousAutoTable && pdf.previousAutoTable.finalY) ? pdf.previousAutoTable.finalY + 18 : currentY + 18;
 
-        // 3) Graphiques (forcer génération si nécessaire)
-        // S'assurer que les charts existent et sont mis à jour
-        if (!scoreEvolutionChartInstance || !contractsChartInstance) {
-            try { generateCharts(); } catch (e) { /* ignore */ }
+        currentY = pdf.previousAutoTable.finalY + 16;
+
+        // 4. Graphiques d'Analyse Côte-à-Côte (250pt x 175pt chacun)
+        const chartWidth = (pageWidth - margin * 2 - 14) / 2; // 254pt
+        const chartHeight = 165;
+
+        function renderOffscreenCanvas(canvasEl) {
+            if (!canvasEl) return null;
+            const off = document.createElement('canvas');
+            off.width = canvasEl.width || 600;
+            off.height = canvasEl.height || 400;
+            const ctx = off.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, off.width, off.height);
+            ctx.drawImage(canvasEl, 0, 0);
+            return off.toDataURL('image/png', 1.0);
         }
 
-        // Helper: ajouter image et respecter page break
-        function addImageToPdf(imgData, imgW, imgH) {
-            if (currentY + imgH > pageHeight - margin) {
-                pdf.addPage();
-                currentY = margin;
-            }
-            pdf.addImage(imgData, 'PNG', margin, currentY, imgW, imgH);
-            currentY += imgH + 12;
+        const scoreCanvas = document.getElementById('score-evolution-chart');
+        const scoreImg = renderOffscreenCanvas(scoreCanvas);
+
+        const contractsCanvas = document.getElementById('contracts-chart');
+        const contractsImg = renderOffscreenCanvas(contractsCanvas);
+
+        // Titres des graphiques
+        pdf.setFontSize(9.5);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setTextColor(79, 70, 229);
+        pdf.text("Évolution des Scores au fil des Manches", margin, currentY);
+        pdf.text("Bilan des Contrats (Réussis vs Rompus)", margin + chartWidth + 14, currentY);
+        currentY += 8;
+
+        // Cadres graphiques
+        pdf.setDrawColor(226, 232, 240);
+        pdf.setLineWidth(1);
+
+        if (scoreImg) {
+            pdf.roundedRect(margin, currentY, chartWidth, chartHeight, 4, 4, 'S');
+            pdf.addImage(scoreImg, 'PNG', margin + 2, currentY + 2, chartWidth - 4, chartHeight - 4);
         }
 
-        // Score evolution chart
-        const scoreCanvasEl = document.getElementById('score-evolution-chart');
-        if (scoreCanvasEl) {
-            try {
-                const imgData = scoreCanvasEl.toDataURL('image/png', 1.0);
-                const maxImgW = pageWidth - margin * 2;
-                const imgH = (scoreCanvasEl.height / scoreCanvasEl.width) * maxImgW;
-                addImageToPdf(imgData, maxImgW, imgH);
-            } catch (e) {
-                // ignore if cannot export image
-            }
+        if (contractsImg) {
+            const rightX = margin + chartWidth + 14;
+            pdf.roundedRect(rightX, currentY, chartWidth, chartHeight, 4, 4, 'S');
+            pdf.addImage(contractsImg, 'PNG', rightX + 2, currentY + 2, chartWidth - 4, chartHeight - 4);
         }
 
-        // Contracts chart
-        const contractsCanvasEl = document.getElementById('contracts-chart');
-        if (contractsCanvasEl) {
-            try {
-                const imgData = contractsCanvasEl.toDataURL('image/png', 1.0);
-                const maxImgW = pageWidth - margin * 2;
-                const imgH = (contractsCanvasEl.height / contractsCanvasEl.width) * maxImgW;
-                addImageToPdf(imgData, maxImgW, imgH);
-            } catch (e) {
-                // ignore
-            }
-        }
+        // Bas de page 1
+        pdf.setDrawColor(226, 232, 240);
+        pdf.line(margin, pageHeight - 24, pageWidth - margin, pageHeight - 24);
+        pdf.setFontSize(7.5);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setTextColor(148, 163, 184);
+        pdf.text("UpDown Escalier Counter — Rapport de Tournoi Officiel", margin, pageHeight - 14);
+        pdf.text("Page 1 / 2", pageWidth - margin, pageHeight - 14, { align: 'right' });
 
-        // 4) Récapitulatif des options et méta
-        const metaLines = [
-            [`Date: ${new Date().toLocaleString()}`],
-            [`Joueurs: ${gameState.numPlayers}`],
-            [`Abandons autorisés: ${gameState.gameOptions.abandons}`],
-            [`Bonus activé: ${gameState.gameOptions.bonus ? 'Oui' : 'Non'}`],
-            [`Direction distribution actuelle: ${gameState.distributionDirection}`]
+        // ==========================================
+        // PAGE 2 : FEUILLE DE MARQUE EN MATRICE
+        // ==========================================
+        pdf.addPage();
+        currentY = margin;
+
+        // En-tête Page 2
+        pdf.setFillColor(15, 23, 42);
+        pdf.rect(0, 0, pageWidth, 38, 'F');
+        pdf.setFillColor(99, 102, 241);
+        pdf.rect(0, 36, pageWidth, 2.5, 'F');
+
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFontSize(12);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text("FEUILLE DE MARQUE OFFICIELLE (MANCHE PAR MANCHE)", pageWidth / 2, 23, { align: 'center' });
+
+        currentY = 48;
+
+        const pageMargin = 16;
+        pdf.setFontSize(7.5);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setTextColor(71, 85, 105);
+        pdf.text("Légende : Vert = Contrat Réussi (+pts)  |  Rouge = Contrat Rompu (-pts)  |  Gris = Abandon (0 pt)  |  (Tot:) = Score cumulé  |  * = Inversion", pageMargin, currentY);
+        currentY += 8;
+
+        let hasAnyReversalInGame = false;
+
+        // Construction des colonnes de la matrice : Manche | Cartes | Donneur | [Joueur 1] | [Joueur 2] ...
+        const matrixHeaders = [
+            ['Manche', 'Cartes', 'Donneur', ...gameState.players.map(p => `${p.name}\n(${p.score} pts)`)]
         ];
-        // Si plus de place, ajouter nouvelle page
-        if (currentY + 80 > pageHeight - margin) { pdf.addPage(); currentY = margin; }
-        pdf.setFontSize(10);
-        metaLines.forEach(line => {
-            pdf.text(line[0], margin, currentY);
-            currentY += 14;
+
+        const matrixBody = gameState.roundHistory.map(r => {
+            const isReversal = !!r.reversalInfo;
+            if (isReversal) hasAnyReversalInGame = true;
+            const roundLabel = isReversal ? `M${r.roundNum} *` : `M${r.roundNum}`;
+            const cardsLabel = `${r.cards} c.`;
+            const dealerLabel = r.dealerName;
+
+            const playerCells = gameState.players.map(p => {
+                const bid = r.bids ? r.bids[p.name] : '-';
+                const trick = r.tricks ? r.tricks[p.name] : '-';
+                const delta = r.scoresChange ? r.scoresChange[p.name] : 0;
+                const total = r.scoresAfter ? r.scoresAfter[p.name] : '-';
+
+                const isPlayerReversal = r.reversalInfo && r.reversalInfo.playerId === p.id;
+                const revNote = isPlayerReversal ? `\n* Inv. (-${r.reversalInfo.cost} ab.)` : '';
+
+                if (bid === 'A') {
+                    return `ABANDON\n0 pt  (Tot: ${total})${revNote}`;
+                }
+                const sign = delta > 0 ? `+${delta}` : `${delta}`;
+                return `Ann: ${bid} | Fait: ${trick}\n${sign} pts  (Tot: ${total})${revNote}`;
+            });
+
+            return [roundLabel, cardsLabel, dealerLabel, ...playerCells];
         });
 
-        // Sauvegarde finale
-        const filename = `Escalier_Partie_${new Date().toISOString().slice(0, 10)}.pdf`;
-        pdf.save(filename);
-    });
+        // Largeurs de colonnes optimisées pour occuper toute la largeur sans coupure de texte
+        const totalContentWidth = pageWidth - pageMargin * 2; // 595.28 - 32 = 563.28 pt
+        const fixedColsWidth = 26 + 26 + 48; // 100 pt
+        const totalPlayerCols = gameState.players.length;
+        const perPlayerWidth = Math.floor((totalContentWidth - fixedColsWidth) / totalPlayerCols);
 
-    // --- Initialisation et Fonctions de Test ---
-    function checkExistingGame() {
-        loadGameBtn.style.display = localStorage.getItem('escalierGameState') ? 'inline-block' : 'none';
-    }
+        const colStyles = {
+            0: { cellWidth: 26, halign: 'center', fontStyle: 'bold' },
+            1: { cellWidth: 26, halign: 'center', fontStyle: 'bold' },
+            2: { cellWidth: 48, halign: 'center', fontStyle: 'bold' }
+        };
 
-    generatePlayerNameInputs();
-    showScreen('setup-screen');
-    checkExistingGame();
-    optionBonusCheckbox.disabled = true;
+        const fontSizeForPlayers = totalPlayerCols >= 6 ? 6.5 : (totalPlayerCols === 5 ? 7.2 : 7.8);
 
-    function applyTheme(theme) {
-        if (theme === 'dark') {
-            document.body.classList.add('dark-mode');
-            themeToggleBtn.innerHTML = '<i class="fas fa-sun"></i> Mode Clair';
-        } else {
-            document.body.classList.remove('dark-mode');
-            themeToggleBtn.innerHTML = '<i class="fas fa-moon"></i> Mode Sombre';
+        gameState.players.forEach((p, idx) => {
+            colStyles[3 + idx] = {
+                cellWidth: perPlayerWidth,
+                halign: 'center',
+                fontSize: fontSizeForPlayers,
+                cellPadding: 2.8
+            };
+        });
+
+        pdf.autoTable({
+            startY: currentY,
+            head: matrixHeaders,
+            body: matrixBody,
+            margin: { left: pageMargin, right: pageMargin },
+            theme: 'grid',
+            headStyles: {
+                fillColor: [30, 41, 59], // Slate 800
+                textColor: [255, 255, 255],
+                fontSize: 7.5,
+                fontStyle: 'bold',
+                halign: 'center',
+                valign: 'middle',
+                cellPadding: 4
+            },
+            bodyStyles: {
+                fontSize: fontSizeForPlayers,
+                textColor: [30, 41, 59],
+                valign: 'middle',
+                cellPadding: 2.6,
+                lineColor: [203, 213, 225],
+                lineWidth: 0.5
+            },
+            columnStyles: colStyles,
+            didParseCell: function(data) {
+                if (data.section === 'body') {
+                    if (data.column.index === 0) {
+                        data.cell.styles.fillColor = [248, 250, 252];
+                        data.cell.styles.textColor = [79, 70, 229]; // Indigo
+                    } else if (data.column.index === 1) {
+                        data.cell.styles.fillColor = [248, 250, 252];
+                        data.cell.styles.textColor = [30, 41, 59];
+                    } else if (data.column.index === 2) {
+                        data.cell.styles.fillColor = [248, 250, 252];
+                        data.cell.styles.textColor = [15, 23, 42];
+                    } else if (data.column.index >= 3) {
+                        const playerIndex = data.column.index - 3;
+                        const player = gameState.players[playerIndex];
+                        const round = gameState.roundHistory[data.row.index];
+                        if (round && player) {
+                            const bid = round.bids ? round.bids[player.name] : null;
+                            const trick = round.tricks ? round.tricks[player.name] : null;
+
+                            if (bid === 'A') {
+                                data.cell.styles.fillColor = [241, 245, 249]; // Soft slate
+                                data.cell.styles.textColor = [71, 85, 105];   // Slate 600
+                            } else if (bid !== null && trick !== null && bid === trick) {
+                                data.cell.styles.fillColor = [236, 253, 245]; // Soft emerald
+                                data.cell.styles.textColor = [6, 95, 70];     // Dark emerald 800
+                                data.cell.styles.fontStyle = 'bold';
+                            } else if (bid !== null && trick !== null) {
+                                data.cell.styles.fillColor = [254, 242, 242]; // Soft coral red
+                                data.cell.styles.textColor = [153, 27, 27];   // Dark red 800
+                                data.cell.styles.fontStyle = 'bold';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // Note de bas de tableau si inversion
+        const tableBottomY = pdf.previousAutoTable.finalY + 8;
+        if (hasAnyReversalInGame && tableBottomY < pageHeight - 28) {
+            pdf.setFontSize(7);
+            pdf.setFont('helvetica', 'italic');
+            pdf.setTextColor(100, 116, 139);
+            pdf.text("* Inversion de sens : Ordre de distribution et de jeu inversé par le joueur indiqué (payé en abandons).", pageMargin, tableBottomY);
         }
-    }
-    const savedTheme = localStorage.getItem('theme') || 'light';
-    applyTheme(savedTheme);
-    themeToggleBtn.addEventListener('click', () => {
-        const isDarkMode = document.body.classList.toggle('dark-mode');
-        const newTheme = isDarkMode ? 'dark' : 'light';
-        localStorage.setItem('theme', newTheme);
-        applyTheme(newTheme);
+
+        // Bas de page 2
+        pdf.setDrawColor(226, 232, 240);
+        pdf.line(margin, pageHeight - 24, pageWidth - margin, pageHeight - 24);
+        pdf.setFontSize(7.5);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setTextColor(148, 163, 184);
+        pdf.text("UpDown Escalier Counter — Rapport de Tournoi Officiel", margin, pageHeight - 14);
+        pdf.text("Page 2 / 2", pageWidth - margin, pageHeight - 14, { align: 'right' });
+
+        const filename = `UpDown_Escalier_Partie_${new Date().toISOString().slice(0, 10)}.pdf`;
+        pdf.save(filename);
+        showToast("Rapport PDF officiel 2 pages généré avec succès !", "success");
     });
 
-    let setupTitleClicks = 0, mainTitleClicks = 0;
-    const setupTitle = document.getElementById('setup-title'), mainTitle = document.getElementById('main-title');
-    setupTitle.addEventListener('click', () => { setupTitleClicks++; if (setupTitleClicks >= 3 && mainTitleClicks >= 2) createTestGameBtn.style.display = 'inline-block'; });
-    mainTitle.addEventListener('click', () => { mainTitleClicks++; if (setupTitleClicks >= 3 && mainTitleClicks >= 2) createTestGameBtn.style.display = 'inline-block'; });
+    // Nouvelle partie depuis l'écran de fin
+    newGameBtn.addEventListener('click', () => {
+        clearGameState();
+        showScreen('setup-screen');
+        generatePlayerNameInputs();
+        checkExistingGameBanner();
+    });
 
-    // Replace the existing createTestGameBtn click handler with the following to add a configurable test mode
-    createTestGameBtn.addEventListener('click', async () => {
-        // Ask test parameters
-        let abandons = prompt("Nombre d'abandons autorisés pour la partie test ? (0, 1, 3, 5)", "5");
-        if (abandons === null) return; // cancel
-        abandons = parseInt(abandons, 10);
-        if (![0, 1, 3, 5].includes(abandons)) {
-            alert("Valeur d'abandons invalide. Utilisez 0, 1, 3 ou 5.");
+    brandHomeBtn.addEventListener('click', () => {
+        if (gameState.currentRound === 0) {
+            showScreen('setup-screen');
+        }
+    });
+
+    // --- Dev / Simulation Tools ---
+    devToolsToggleBtn.addEventListener('click', () => {
+        devToolbar.classList.toggle('active');
+    });
+
+    closeDevToolsBtn.addEventListener('click', () => {
+        devToolbar.classList.remove('active');
+    });
+
+    // 1. Partie Rapide (5 Joueurs avec 5 abandons)
+    createTestGameBtn.addEventListener('click', () => {
+        numPlayersSelect.value = '5';
+        numPlayersSegmented.querySelectorAll('.segmented-option').forEach(o => {
+            o.classList.toggle('active', o.dataset.value === '5');
+        });
+
+        generatePlayerNameInputs();
+
+        const testNames = ["Noah", "Spart", "Alex", "Nao", "Jean"];
+        playerNamesInputsDiv.querySelectorAll('input').forEach((inp, i) => {
+            inp.value = testNames[i] || `Joueur ${i + 1}`;
+            const avatar = inp.closest('.player-input-card')?.querySelector('.player-avatar-badge');
+            if (avatar) avatar.textContent = inp.value.charAt(0).toUpperCase();
+        });
+
+        const optQuintuple = document.getElementById('option-abandon-quintuple');
+        if (optQuintuple) {
+            optQuintuple.checked = true;
+            document.querySelectorAll('.option-radio-card').forEach(c => c.classList.remove('active'));
+            optQuintuple.closest('.option-radio-card')?.classList.add('active');
+        }
+
+        optionBonusCheckbox.disabled = false;
+        optionBonusCheckbox.checked = true;
+
+        initializeNewGame();
+        showToast("Partie test rapide (5J, 5 abandons, bonus activé) démarrée.", "success");
+    });
+
+    // 2. Remplissage automatique de la manche courante
+    autoFillScoresBtn.addEventListener('click', () => {
+        if (!gameScreen.classList.contains('active-screen')) {
+            showToast("Lancez une partie pour utiliser le remplissage automatique.", "warning");
             return;
         }
-        let bonusAnswer = prompt("Activer les bonus pour la partie test ? (oui/non)", "oui");
-        if (bonusAnswer === null) return;
-        bonusAnswer = /^o/i.test(bonusAnswer.trim());
 
-        // Configure UI options (assumes radio inputs exist with ids option-abandon-0/1/3/5 and #option-bonus)
-        const radioId = { 0: 'option-abandon-none', 1: 'option-abandon-single', 3: 'option-abandon-triple', 5: 'option-abandon-quintuple' }[abandons];
-        const radioEl = document.getElementById(radioId);
-        if (radioEl) radioEl.checked = true;
-        optionBonusCheckbox.disabled = !(abandons === 5);
-        optionBonusCheckbox.checked = (abandons === 5) ? !!bonusAnswer : false;
+        const currentCards = gameState.roundCardSequence[gameState.currentRound];
 
-        // Setup 5 players with requested names
-        document.getElementById('num-players').value = '5';
-        generatePlayerNameInputs();
-        const names = ["Noah", "Spart", "Alex", "Nao", "Jean"];
-        playerNamesInputsDiv.querySelectorAll('input').forEach((input, i) => input.value = names[i]);
+        if (gameState.currentPhase === 'bidding') {
+            // Remplissage d'annonces valides et variées
+            const inputs = bidsInputsDiv.querySelectorAll('.stepper-input:not(:disabled)');
+            let remainingCards = currentCards;
 
-        // Start configured game
-        startGameBtn.click();
+            inputs.forEach((inp, idx) => {
+                if (idx === inputs.length - 1) {
+                    inp.value = Math.max(0, Math.min(currentCards, remainingCards));
+                } else {
+                    const pick = Math.floor(Math.random() * Math.min(3, remainingCards + 1));
+                    inp.value = pick;
+                    remainingCards -= pick;
+                }
+            });
 
-        // Wait a tick to ensure UI created
-        await new Promise(r => setTimeout(r, 150));
+            updateTotalBids();
+            showToast("Annonces auto-remplies pour cette manche.", "info");
+        } else if (gameState.currentPhase === 'tricks') {
+            // Remplissage de levées dont la somme = EXACTEMENT currentCards
+            const roundData = gameState.roundHistory[gameState.currentRound];
+            const bids = roundData ? roundData.bids : {};
+            const activePlayers = gameState.players.filter(p => bids[p.name] !== 'A');
 
-        gameState.testMode = true;
+            let remainingTricks = currentCards;
+            const assigned = {};
 
-        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+            activePlayers.forEach((p, idx) => {
+                if (idx === activePlayers.length - 1) {
+                    assigned[p.id] = Math.max(0, remainingTricks);
+                } else {
+                    const bid = bids[p.name] || 0;
+                    // 70% de chance de respecter l'annonce si possible
+                    let made = (Math.random() < 0.7) ? Math.min(bid, remainingTricks) : Math.floor(Math.random() * (remainingTricks + 1));
+                    assigned[p.id] = made;
+                    remainingTricks -= made;
+                }
+            });
 
-        function decideBid(playerName, currentCards, playerObj) {
-            // Noah: medium stable bid (perfect player will match tricks)
-            if (playerName === 'Noah') {
-                return Math.min(currentCards, Math.max(0, Math.floor(currentCards / 2)));
+            // Ajustement si somme != currentCards
+            let sum = Object.values(assigned).reduce((a, b) => a + b, 0);
+            let diff = currentCards - sum;
+            if (activePlayers.length > 0 && diff !== 0) {
+                const lastId = activePlayers[activePlayers.length - 1].id;
+                assigned[lastId] = Math.max(0, assigned[lastId] + diff);
             }
-            // Alex: prefers to abandon when possible (handled by checking abandon checkbox), otherwise low/random bids
-            if (playerName === 'Alex') {
-                return Math.floor(Math.random() * Math.min(2, currentCards + 1));
-            }
-            // Jean: bids randomly but will always end up wrong
-            if (playerName === 'Jean') {
-                return Math.floor(Math.random() * (currentCards + 1));
-            }
-            // Spart & Nao: play normally most of the time
-            return Math.floor(Math.random() * (currentCards + 1));
+
+            activePlayers.forEach(p => {
+                const inp = document.getElementById(`trick-player-${p.id}`);
+                if (inp) inp.value = assigned[p.id];
+            });
+
+            updateTotalTricksMade();
+            showToast("Levées auto-remplies (somme exacte validée).", "info");
         }
-
-        function decideTricks(playerName, bid, currentCards) {
-            if (bid === 'A') return 0;
-            if (playerName === 'Noah') return bid; // perfect
-            if (playerName === 'Jean') {
-                // always wrong: pick a different valid value
-                for (let d = 1; d <= currentCards; d++) {
-                    const val = (bid + d) % (currentCards + 1);
-                    if (val !== bid) return val;
-                }
-                return (bid === 0) ? 1 : 0;
-            }
-            if (playerName === 'Alex') {
-                // if not abandoned, often imperfect
-                if (Math.random() < 0.6) {
-                    // wrong: choose different value
-                    const alt = (bid + 1) % (currentCards + 1);
-                    return alt === bid ? Math.max(0, bid - 1) : alt;
-                }
-                return bid;
-            }
-            // Spart & Nao: occasionally wrong (20%)
-            if (Math.random() < 0.2) {
-                const alt = (bid + 1) % (currentCards + 1);
-                return alt === bid ? Math.max(0, bid - 1) : alt;
-            }
-            return bid;
-        }
-
-        async function playRemainingRounds() {
-            while (gameState.currentRound < gameState.totalRounds) {
-                // Ensure bidding UI present
-                if (gameState.currentPhase !== 'bidding') {
-                    setupBiddingPhase();
-                    await sleep(60);
-                }
-
-                const currentCards = gameState.roundCardSequence[gameState.currentRound];
-
-                // Decide abandons first, trying to respect allowed abandons & rule "at least 2 players must play"
-                // We'll attempt to have Alex abandon most often, then Spart/Nao sometimes.
-                const abandonCandidates = ['Alex', 'Spart', 'Nao'];
-                // Count abandons already used in this round via checkboxes will be handled via DOM elements
-                // First clear any existing selections (defensive)
-                bidsInputsDiv.querySelectorAll('.abandon-cb').forEach(cb => { cb.checked = false; cb.disabled = false; });
-                bidsInputsDiv.querySelectorAll('.reverse-cb').forEach(cb => { cb.checked = false; cb.disabled = false; });
-                gameState.reversalInfoForRound = null;
-                await sleep(20);
-
-                // For each player element, set bid or abandon based on strategy and available abandons
-                const plannedBids = {}; // name -> bid or 'A'
-                let plannedAbandons = 0;
-                // Attempt to apply abandons in preferred order
-                for (const player of gameState.players) {
-                    const pid = gameState.players.indexOf(player);
-                    const abandonCb = document.getElementById(`abandon-player-${pid}`);
-                    const input = document.getElementById(`bid-player-${pid}`);
-                    // default not abandon
-                    let willAbandon = false;
-                    if (player.name === 'Alex') {
-                        // Alex abandons with high probability if allowed
-                        if (abandonCb && !abandonCb.disabled && Math.random() < 0.8) willAbandon = true;
-                    } else if (player.name === 'Spart' || player.name === 'Nao') {
-                        if (abandonCb && !abandonCb.disabled && Math.random() < 0.15) willAbandon = true;
-                    } else {
-                        willAbandon = false;
-                    }
-
-                    // enforce at least two players playing
-                    const remainingPlayers = gameState.numPlayers - plannedAbandons;
-                    if (willAbandon && (remainingPlayers - 1) <= 2) {
-                        willAbandon = false;
-                    }
-
-                    if (willAbandon && abandonCb && !abandonCb.disabled) {
-                        abandonCb.checked = true;
-                        if (input) { input.value = "0"; input.disabled = true; }
-                        plannedBids[player.name] = 'A';
-                        plannedAbandons++;
-                    } else {
-                        if (abandonCb) { abandonCb.checked = false; if (input) input.disabled = false; }
-                        const bidVal = decideBid(player.name, currentCards, player);
-                        if (input) input.value = String(Math.max(0, Math.min(currentCards, bidVal)));
-                        plannedBids[player.name] = Math.max(0, Math.min(currentCards, bidVal));
-                    }
-                }
-
-                // update totals & enforce limits UI
-                updateTotalBids();
-                enforceRoundPlayerLimits();
-
-                // Submit bids (call the button handler via click)
-                await sleep(80);
-                submitBidsBtn.click();
-
-                // Wait a bit to let tricks UI render
-                await sleep(80);
-
-                // Now fill tricks according to strategy while ensuring sum equals currentCards.
-                const bidsForRound = gameState.roundHistory[gameState.currentRound].bids;
-                const desiredTricks = {};
-                let sumPlanned = 0;
-                let lastPlayablePlayer = null;
-
-                // 1. Collect planned tricks for each player (except abandon)
-                gameState.players.forEach((player, idx) => {
-                    const bid = bidsForRound[player.name];
-                    if (bid === 'A') {
-                        desiredTricks[player.name] = 0;
-                    } else {
-                        const planned = decideTricks(player.name, bid, currentCards);
-                        desiredTricks[player.name] = Math.max(0, Math.min(currentCards, planned));
-                        sumPlanned += desiredTricks[player.name];
-                        lastPlayablePlayer = player.name;
-                    }
-                });
-
-                // 2. Correction pour que la somme soit exactement currentCards
-                const nonAbandonPlayers = gameState.players.filter(p => bidsForRound[p.name] !== 'A');
-                let diff = currentCards - sumPlanned;
-                if (nonAbandonPlayers.length > 0 && diff !== 0) {
-                    // Répartir l'écart sur les joueurs non-abandon (en priorité le dernier)
-                    let idx = nonAbandonPlayers.length - 1;
-                    while (diff !== 0 && idx >= 0) {
-                        const p = nonAbandonPlayers[idx];
-                        const old = desiredTricks[p.name];
-                        let newVal = old + diff;
-                        if (newVal < 0) newVal = 0;
-                        if (newVal > currentCards) newVal = currentCards;
-                        diff -= (newVal - old);
-                        desiredTricks[p.name] = newVal;
-                        idx--;
-                    }
-                }
-
-                // 3. Appliquer dans le DOM
-                gameState.players.forEach((player, idx) => {
-                    const bid = bidsForRound[player.name];
-                    if (bid === 'A') return;
-                    const inp = document.getElementById(`trick-player-${idx}`);
-                    if (inp) inp.value = String(desiredTricks[player.name]);
-                });
-
-                updateTotalTricksMade();
-                await sleep(60);
-
-                // Submit tricks
-                submitTricksBtn.click();
-
-                // Small pause between rounds
-                await sleep(150);
-            }
-
-            gameState.testMode = false;
-            alert("Partie test terminée.");
-        }
-
-        // Start playing automatically
-        playRemainingRounds();
     });
 
-    // --- Initialisation de la Partie ---
+    // 3. Simuler jusqu'à la fin de la partie
+    simulateToEndBtn.addEventListener('click', async () => {
+        if (!gameScreen.classList.contains('active-screen')) {
+            showToast("Lancez d'abord une partie pour simuler la fin.", "warning");
+            return;
+        }
+
+        const ok = await showConfirmDialog("Simulation Complète", "Voulez-vous simuler automatiquement toutes les manches restantes jusqu'à la fin ?");
+        if (!ok) return;
+
+        showToast("Simulation accélérée en cours...", "info");
+
+        while (gameState.currentRound < gameState.totalRounds) {
+            const currentCards = gameState.roundCardSequence[gameState.currentRound];
+            const currentBids = {};
+            const currentTricks = {};
+
+            // Déterminer 0 ou 1 abandon si disponible
+            let abandonedId = null;
+            if (gameState.gameOptions.abandons > 0 && Math.random() < 0.25) {
+                const isAscent = gameState.currentRound <= gameState.peakRound;
+                const candidate = gameState.players.find(p => {
+                    const used = isAscent ? p.abandonsUsedAscent : p.abandonsUsedDescent;
+                    return used < gameState.gameOptions.abandons;
+                });
+                if (candidate) {
+                    abandonedId = candidate.id;
+                    candidate.totalAbandons++;
+                    if (isAscent) candidate.abandonsUsedAscent++;
+                    else candidate.abandonsUsedDescent++;
+                }
+            }
+
+            // Générer annonces
+            gameState.players.forEach(p => {
+                if (p.id === abandonedId) {
+                    currentBids[p.name] = 'A';
+                } else {
+                    currentBids[p.name] = Math.floor(Math.random() * Math.min(3, currentCards + 1));
+                }
+            });
+
+            // Générer levées qui somment exactement à currentCards
+            const active = gameState.players.filter(p => p.id !== abandonedId);
+            let rem = currentCards;
+
+            active.forEach((p, idx) => {
+                if (idx === active.length - 1) {
+                    currentTricks[p.name] = Math.max(0, rem);
+                } else {
+                    const bid = currentBids[p.name];
+                    const val = (Math.random() < 0.6) ? Math.min(bid, rem) : Math.floor(Math.random() * (rem + 1));
+                    currentTricks[p.name] = val;
+                    rem -= val;
+                }
+            });
+
+            // Fix discrepancy
+            let sum = active.reduce((acc, p) => acc + currentTricks[p.name], 0);
+            if (sum !== currentCards && active.length > 0) {
+                currentTricks[active[active.length - 1].name] += (currentCards - sum);
+            }
+
+            if (abandonedId !== null) {
+                currentTricks[gameState.players[abandonedId].name] = 0;
+            }
+
+            // Save round
+            gameState.roundHistory[gameState.currentRound] = {
+                roundNum: gameState.currentRound + 1,
+                cards: currentCards,
+                dealerIndex: gameState.currentDealerIndex,
+                dealerName: gameState.players[gameState.currentDealerIndex].name,
+                bids: currentBids,
+                tricks: currentTricks,
+                scoresChange: null,
+                scoresAfter: null,
+                reversalInfo: null
+            };
+
+            calculateRoundScores();
+            gameState.currentRound++;
+            gameState.currentDealerIndex = (gameState.currentDealerIndex + 1) % gameState.numPlayers;
+        }
+
+        endGame();
+        showToast("Simulation terminée ! Voici les résultats complets.", "success");
+    });
+
+    // --- PWA Service Worker & Système de Mise à Jour Forcée ---
+    const forceSwUpdateBtn = document.getElementById('force-sw-update-btn');
+    let swRegistration = null;
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+            swRegistration = reg;
+
+            // Détection d'une nouvelle version installée en attente
+            reg.addEventListener('updatefound', () => {
+                const newWorker = reg.installing;
+                if (!newWorker) return;
+                newWorker.addEventListener('statechange', () => {
+                    if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                        notifyUpdateAvailable(newWorker);
+                    }
+                });
+            });
+
+            // Si déjà une version en attente
+            if (reg.waiting && navigator.serviceWorker.controller) {
+                notifyUpdateAvailable(reg.waiting);
+            }
+        }).catch(err => console.log('SW registration error:', err));
+
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (!refreshing) {
+                refreshing = true;
+                window.location.reload();
+            }
+        });
+    }
+
+    function notifyUpdateAvailable(worker) {
+        const toast = document.createElement('div');
+        toast.className = 'toast toast-warning';
+        toast.style.pointerEvents = 'auto';
+        toast.innerHTML = `
+            <i class="fas fa-arrows-rotate fa-spin"></i>
+            <div style="flex: 1;">
+                <div><strong>Mise à jour disponible !</strong></div>
+                <div style="font-size: 0.775rem; color: var(--text-muted);">Nouvelle version prête à être activée</div>
+            </div>
+            <button id="toast-sw-update-btn" class="btn btn-warning btn-chip" style="margin: 0; padding: 4px 10px; font-size: 0.775rem;">Mettre à jour</button>
+        `;
+        document.getElementById('toast-container')?.appendChild(toast);
+
+        document.getElementById('toast-sw-update-btn')?.addEventListener('click', () => {
+            worker.postMessage({ action: 'skipWaiting' });
+        });
+    }
+
+    async function forceAppUpdate() {
+        showToast("Purge du cache et mise à jour forcée...", "info");
+        try {
+            if ('caches' in window) {
+                const cacheKeys = await caches.keys();
+                await Promise.all(cacheKeys.map(k => caches.delete(k)));
+            }
+            if (swRegistration) {
+                if (swRegistration.waiting) {
+                    swRegistration.waiting.postMessage({ action: 'skipWaiting' });
+                }
+                await swRegistration.update();
+            }
+            if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({ action: 'cleanCache' });
+            }
+        } catch (e) {
+            console.error('Erreur force update:', e);
+        }
+        setTimeout(() => {
+            window.location.reload(true);
+        }, 500);
+    }
+
+    if (forceSwUpdateBtn) {
+        forceSwUpdateBtn.addEventListener('click', forceAppUpdate);
+    }
+
+    // --- Initialisation au Chargement ---
     generatePlayerNameInputs();
+    checkExistingGameBanner();
     showScreen('setup-screen');
-    checkExistingGame();
-    optionBonusCheckbox.disabled = true;
 });

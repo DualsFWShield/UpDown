@@ -3,153 +3,521 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Compteur de Points Escalier</title>
+    <title>UpDown - Compteur de Points Escalier</title>
+    <meta name="description" content="Compteur de points moderne et complet pour le jeu de cartes de l'Escalier (UpDown). Gestion des annonces, levées, abandons, inversions et export PDF.">
+    <meta name="theme-color" content="#6366f1">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="UpDown">
+
     <!-- Google Fonts: Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- CSS Custom Design System -->
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <!-- Librairie pour les graphiques (Chart.js) -->
+
+    <!-- Librairies pour les graphiques & exports -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Librairies pour l'export PDF (jsPDF & jsPDF-AutoTable) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
 </head>
 <body>
     <div class="container">
-        <button id="theme-toggle-btn"><i class="fas fa-moon"></i> Mode Sombre</button>
-        <h1 id="main-title"><i class="fas fa-chart-line"></i> Jeu de l'Escalier</h1>
-        <button onclick="window.location.href='rules.html'"><i class="fas fa-book"></i> Comment jouer</button>
-        <button id="create-test-game-btn" style="display: none;"><i class="fas fa-vial"></i> Créer une Partie Test</button>
-        <button id="auto-fill-scores-btn" style="display: none;"><i class="fas fa-magic"></i> Remplir Scores Automatiquement</button>
+        <!-- En-tête de l'application -->
+        <header class="app-header">
+            <div class="brand-section" id="brand-home-btn" title="Réinitialiser l'affichage">
+                <div class="brand-icon-wrapper">
+                    <i class="fas fa-layer-group"></i>
+                </div>
+                <div class="brand-titles">
+                    <h1 id="main-title">UpDown <span class="badge badge-primary">Escalier</span></h1>
+                    <span class="tagline">Compteur de scores professionnel</span>
+                </div>
+            </div>
 
-        <!-- Écran de Configuration de la Partie -->
+            <div class="header-actions">
+                <button id="dev-tools-toggle-btn" class="btn btn-ghost btn-chip" title="Outils de test et simulation">
+                    <i class="fas fa-vial"></i> <span>Dev / Test</span>
+                </button>
+                <button id="quick-rules-btn" class="btn btn-ghost btn-chip" title="Consulter les règles">
+                    <i class="fas fa-book-open"></i> <span>Règles</span>
+                </button>
+                <button id="theme-toggle-btn" class="btn btn-ghost btn-icon" title="Changer de thème">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Barre d'outils de test (Dev / Simulation) -->
+        <section id="dev-toolbar" class="dev-toolbar">
+            <div class="dev-toolbar-title">
+                <i class="fas fa-flask"></i> Outils de test & simulation
+            </div>
+            <div class="dev-toolbar-actions">
+                <button id="create-test-game-btn" class="btn btn-secondary btn-chip">
+                    <i class="fas fa-magic"></i> Partie Rapide (5 Joueurs)
+                </button>
+                <button id="auto-fill-scores-btn" class="btn btn-secondary btn-chip">
+                    <i class="fas fa-bolt"></i> Remplir cette manche
+                </button>
+                <button id="simulate-to-end-btn" class="btn btn-warning btn-chip">
+                    <i class="fas fa-forward-fast"></i> Simuler fin de partie
+                </button>
+                <button id="force-sw-update-btn" class="btn btn-secondary btn-chip" title="Forcer la mise à jour immédiate du Service Worker et du cache">
+                    <i class="fas fa-arrows-rotate"></i> Forcer MAJ App
+                </button>
+                <button id="close-dev-tools-btn" class="btn btn-ghost btn-chip">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             1. ÉCRAN DE CONFIGURATION (SETUP)
+             ========================================== -->
         <section id="setup-screen" class="screen active-screen">
-            <h2 id="setup-title"><i class="fas fa-cogs"></i> Nouvelle Partie</h2>
-            <div>
-                <label for="num-players">Nombre de joueurs (3-6):</label>
-                <select id="num-players">
+            <!-- Bannière de reprise de partie existante -->
+            <div id="resume-banner" class="resume-banner" style="display: none;">
+                <div class="resume-banner-info">
+                    <i class="fas fa-history"></i>
+                    <div class="resume-banner-text">
+                        <h4>Partie en cours détectée</h4>
+                        <p id="resume-banner-details">Manche X • Y Joueurs</p>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button id="load-game-btn" class="btn btn-success btn-chip">
+                        <i class="fas fa-play"></i> Reprendre
+                    </button>
+                    <button id="discard-saved-game-btn" class="btn btn-ghost btn-chip">
+                        <i class="fas fa-trash"></i> Effacer
+                    </button>
+                </div>
+            </div>
+
+            <div class="setup-hero">
+                <h2 id="setup-title">Nouvelle Partie</h2>
+                <p>Configurez la table de jeu et préparez les joueurs</p>
+            </div>
+
+            <!-- Choix du nombre de joueurs -->
+            <div class="setup-card">
+                <div class="setup-card-header">
+                    <span class="setup-card-title"><i class="fas fa-users"></i> Nombre de joueurs</span>
+                    <span class="badge badge-neutral">3 à 6 joueurs</span>
+                </div>
+                <div class="segmented-control" id="num-players-segmented">
+                    <div class="segmented-option" data-value="3"><span>3</span><span class="seg-unit"> Joueurs</span></div>
+                    <div class="segmented-option active" data-value="4"><span>4</span><span class="seg-unit"> Joueurs</span></div>
+                    <div class="segmented-option" data-value="5"><span>5</span><span class="seg-unit"> Joueurs</span></div>
+                    <div class="segmented-option" data-value="6"><span>6</span><span class="seg-unit"> Joueurs</span></div>
+                </div>
+                <select id="num-players" style="display: none;">
                     <option value="3">3</option>
                     <option value="4" selected>4</option>
                     <option value="5">5</option>
                     <option value="6">6</option>
                 </select>
             </div>
-            <div id="player-names-inputs">
-                <!-- Les inputs pour les noms seront générés ici par JS -->
-            </div>
-            <div id="game-options" style="margin-top: 20px; margin-bottom: 15px;">
-                <h4><i class="fas fa-sliders-h"></i> Options de Jeu</h4>
-                <div>
-                    <input type="radio" id="option-abandon-none" name="abandon-option" value="0" checked>
-                    <label for="option-abandon-none" style="display: inline-block; font-weight: normal;">Pas d'abandons</label>
+
+            <!-- Liste des joueurs -->
+            <div class="setup-card">
+                <div class="setup-card-header">
+                    <span class="setup-card-title"><i class="fas fa-user-tag"></i> Noms des joueurs</span>
+                    <span class="badge badge-neutral">Ordre initial des places</span>
                 </div>
-                <div>
-                    <input type="radio" id="option-abandon-single" name="abandon-option" value="1">
-                    <label for="option-abandon-single" style="display: inline-block; font-weight: normal;">Abandons facultatifs (1 montée / 1 descente)</label>
-                </div>
-                <div>
-                    <input type="radio" id="option-abandon-triple" name="abandon-option" value="3">
-                    <label for="option-abandon-triple" style="display: inline-block; font-weight: normal;">Triple Abandons (3 montée / 3 descente)</label>
-                </div>
-                 <div>
-                    <input type="radio" id="option-abandon-quintuple" name="abandon-option" value="5">
-                    <label for="option-abandon-quintuple" style="display: inline-block; font-weight: normal;">Quintuple Abandons (5 montée / 5 descente)</label>
-                </div>
-                <div style="margin-top: 10px; padding-left: 20px;">
-                    <input type="checkbox" id="option-bonus" name="option-bonus">
-                    <label for="option-bonus" style="display: inline-block; font-weight: normal;">Activer Bonus de Perfection (si 10 abandons)</label>
+                <div id="player-names-inputs" class="players-grid">
+                    <!-- Généré dynamiquement en JS -->
                 </div>
             </div>
-            <button id="start-game-btn"><i class="fas fa-play"></i> Commencer</button>
-            <button id="load-game-btn" style="display: none;"><i class="fas fa-redo"></i> Reprendre</button>
+
+            <!-- Options de jeu -->
+            <div class="setup-card">
+                <div class="setup-card-header">
+                    <span class="setup-card-title"><i class="fas fa-sliders-h"></i> Règles des abandons</span>
+                    <span class="badge badge-neutral">Configurable</span>
+                </div>
+                <div class="options-grid">
+                    <label class="option-radio-card active" for="option-abandon-none">
+                        <input type="radio" id="option-abandon-none" name="abandon-option" value="0" checked>
+                        <div class="option-card-header">
+                            <span class="option-card-title">Sans abandon</span>
+                            <i class="fas fa-ban" style="color: var(--text-muted);"></i>
+                        </div>
+                        <p class="option-card-desc">Jeu classique sans droit à l'abandon.</p>
+                    </label>
+
+                    <label class="option-radio-card" for="option-abandon-single">
+                        <input type="radio" id="option-abandon-single" name="abandon-option" value="1">
+                        <div class="option-card-header">
+                            <span class="option-card-title">1 Abandon</span>
+                            <i class="fas fa-shield-alt" style="color: var(--secondary);"></i>
+                        </div>
+                        <p class="option-card-desc">1 en montée + 1 en descente (2 au total).</p>
+                    </label>
+
+                    <label class="option-radio-card" for="option-abandon-triple">
+                        <input type="radio" id="option-abandon-triple" name="abandon-option" value="3">
+                        <div class="option-card-header">
+                            <span class="option-card-title">3 Abandons</span>
+                            <i class="fas fa-shield-halved" style="color: var(--primary);"></i>
+                        </div>
+                        <p class="option-card-desc">3 en montée + 3 en descente (6 au total).</p>
+                    </label>
+
+                    <label class="option-radio-card" for="option-abandon-quintuple">
+                        <input type="radio" id="option-abandon-quintuple" name="abandon-option" value="5">
+                        <div class="option-card-header">
+                            <span class="option-card-title">5 Abandons</span>
+                            <i class="fas fa-award" style="color: var(--warning);"></i>
+                        </div>
+                        <p class="option-card-desc">5 en montée + 5 en descente (Standard officiel).</p>
+                    </label>
+                </div>
+
+                <!-- Toggle Bonus de Perfection -->
+                <div class="switch-container">
+                    <div class="switch-label-group">
+                        <span class="switch-title"><i class="fas fa-gem" style="color: var(--warning);"></i> Bonus de Perfection</span>
+                        <span class="switch-desc">Jusqu'à +60 points pour les joueurs ayant utilisé 10 abandons et réussi leurs contrats</span>
+                    </div>
+                    <label class="custom-switch">
+                        <input type="checkbox" id="option-bonus" name="option-bonus" disabled>
+                        <span class="switch-slider"></span>
+                    </label>
+                </div>
+            </div>
+
             <p id="error-setup" class="error-message"></p>
+
+            <div class="setup-actions">
+                <button id="start-game-btn" class="btn btn-primary btn-lg" style="flex: 2;">
+                    <i class="fas fa-play"></i> Lancer la Partie
+                </button>
+            </div>
         </section>
 
-        <!-- Écran de Jeu Principal -->
+        <!-- ==========================================
+             2. ÉCRAN DE JEU PRINCIPAL (GAME)
+             ========================================== -->
         <section id="game-screen" class="screen">
-            <div id="game-info">
-                <h2 id="round-title"><i class="fas fa-sync-alt"></i> Manche X</h2>
-                <p>Donneur: <span id="current-dealer"></span></p>
-                <p>Sens de la parole: <span id="distribution-direction-info"></span></p>
+            <!-- HUD de Partie -->
+            <div class="game-hud">
+                <div class="hud-top">
+                    <div class="round-indicator">
+                        <span id="round-badge" class="round-badge-pill">Manche 1 / 20</span>
+                        <span id="phase-direction-badge" class="badge badge-primary">↗ Montée</span>
+                    </div>
+                    <div id="distribution-direction-pill" class="direction-indicator" title="Sens de distribution et de parole">
+                        <i class="fas fa-rotate-right"></i>
+                        <span id="distribution-direction-info">Sens horaire</span>
+                    </div>
+                </div>
+
+                <div class="hud-progress-bar-container">
+                    <div id="hud-progress-bar" class="hud-progress-bar-fill" style="width: 5%;"></div>
+                </div>
+
+                <div class="hud-bottom-grid">
+                    <div class="hud-stat-pill">
+                        <i class="fas fa-user-ninja hud-stat-icon"></i>
+                        <div>
+                            <div class="hud-stat-label">Donneur</div>
+                            <div id="current-dealer" class="hud-stat-value">-</div>
+                        </div>
+                    </div>
+                    <div class="hud-stat-pill">
+                        <i class="fas fa-hourglass-half hud-stat-icon"></i>
+                        <div>
+                            <div class="hud-stat-label">Phase</div>
+                            <div id="current-phase-display" class="hud-stat-value">Annonces</div>
+                        </div>
+                    </div>
+                    <div class="hud-stat-pill">
+                        <i class="fas fa-clone hud-stat-icon"></i>
+                        <div>
+                            <div class="hud-stat-label">Cartes / Joueur</div>
+                            <div id="cards-in-round-stat" class="hud-stat-value">1 carte</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Affichage héroïque des cartes de la manche -->
+            <div class="card-counter-hero">
+                <div class="playing-card-icon">
+                    <span id="card-hero-number">1</span>
+                    <span class="card-suit">♦</span>
+                </div>
+                <div class="card-counter-text">
+                    <h3 id="round-title">Manche 1 (1 carte)</h3>
+                    <p id="round-subtitle">Chaque joueur reçoit 1 carte. Annoncez vos prévisions de plis.</p>
+                </div>
             </div>
 
             <!-- Phase d'Annonces -->
-            <div id="bidding-phase">
-                <h3><i class="fas fa-bullhorn"></i> Annonces</h3>
-                <p>Celui qui a la parole est indiqué par un <span class="parole-indicator">♦</span></p>
-                <div id="bids-inputs">
-                    <!-- Les inputs pour les annonces seront générés ici -->
+            <div id="bidding-phase" class="phase-card">
+                <div class="phase-header">
+                    <div class="phase-title-group">
+                        <h3><i class="fas fa-bullhorn" style="color: var(--primary);"></i> 1. Phase d'Annonces</h3>
+                        <p>Celui qui a la parole en premier est indiqué par <span class="parole-diamond">♦</span></p>
+                    </div>
+                    <div id="bids-strategy-badge" class="contract-analysis-badge under">
+                        <i class="fas fa-calculator"></i>
+                        <span>Total : <strong id="total-bids">0</strong> / <span id="cards-in-round-display">1</span></span>
+                    </div>
                 </div>
-                <p>Total des annonces : <span id="total-bids">0</span> / <span id="cards-in-round-display">X</span></p>
-                <button id="submit-bids-btn"><i class="fas fa-check"></i> Valider Annonces</button>
+
+                <div id="bids-inputs">
+                    <!-- Généré dynamiquement en JS -->
+                </div>
+
                 <p id="error-bids" class="error-message"></p>
+
+                <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
+                    <button id="submit-bids-btn" class="btn btn-primary btn-lg">
+                        <i class="fas fa-check"></i> Valider les Annonces
+                    </button>
+                </div>
             </div>
 
             <!-- Phase de Saisie des Levées -->
-            <div id="tricks-phase" style="display: none;">
-                <h3><i class="fas fa-hand-paper"></i> Levées Faites</h3>
-                <div id="tricks-inputs">
-                    <!-- Les inputs pour les levées seront générés ici -->
+            <div id="tricks-phase" class="phase-card" style="display: none;">
+                <div class="phase-header">
+                    <div class="phase-title-group">
+                        <h3><i class="fas fa-hand-paper" style="color: var(--success);"></i> 2. Phase des Levées</h3>
+                        <p id="tricks-phase-subtitle">Indiquez le nombre de plis remportés par chaque joueur.</p>
+                    </div>
+                    <div id="tricks-strategy-badge" class="contract-analysis-badge under">
+                        <i class="fas fa-check-double"></i>
+                        <span>Total : <strong id="total-tricks-made">0</strong> / <span id="cards-in-round-display-tricks">1</span></span>
+                    </div>
                 </div>
-                <p>Total des levées : <span id="total-tricks-made">0</span> / <span id="cards-in-round-display-tricks">X</span> (Doit être égal)</p>
-                <button id="submit-tricks-btn"><i class="fas fa-check"></i> Valider Levées</button>
+
+                <div id="tricks-inputs">
+                    <!-- Généré dynamiquement en JS -->
+                </div>
+
                 <p id="error-tricks" class="error-message"></p>
+
+                <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
+                    <button id="submit-tricks-btn" class="btn btn-success btn-lg">
+                        <i class="fas fa-flag-checkered"></i> Valider les Levées
+                    </button>
+                </div>
             </div>
 
-            <!-- Tableau des Scores en cours -->
-            <div id="live-scoreboard">
-                <h3><i class="fas fa-table"></i> Scores Actuels</h3>
-                <table id="scores-table">
+            <!-- Tableau des Scores Actuels (Live Leaderboard) -->
+            <div class="live-scoreboard-section">
+                <div class="live-scoreboard-header">
+                    <h3 style="font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+                        <i class="fas fa-ranking-star" style="color: var(--warning);"></i> Classement en Direct
+                    </h3>
+                    <button id="open-scoresheet-btn" class="btn btn-secondary btn-chip">
+                        <i class="fas fa-table-list"></i> Feuille de marque
+                    </button>
+                </div>
+
+                <table class="scoreboard-table">
                     <thead>
                         <tr>
+                            <th>Rang</th>
                             <th>Joueur</th>
                             <th>Score</th>
+                            <th>Contrats</th>
+                            <th>Abandons</th>
                         </tr>
                     </thead>
-                    <tbody id="scores-tbody"></tbody>
+                    <tbody id="scores-tbody">
+                        <!-- Rempli en JS -->
+                    </tbody>
                 </table>
             </div>
-            <button id="undo-round-btn" style="background-color: #ffc107; display: none;"><i class="fas fa-undo"></i> Corriger</button>
-            <button id="cancel-game-btn"><i class="fas fa-times"></i> Annuler</button>
+
+            <!-- Contrôles de partie (Corriger, Annuler) -->
+            <div class="game-controls-bar">
+                <button id="undo-round-btn" class="btn btn-warning" style="display: none;">
+                    <i class="fas fa-rotate-left"></i> Corriger la manche précédente
+                </button>
+                <button id="cancel-game-btn" class="btn btn-ghost" style="color: var(--danger);">
+                    <i class="fas fa-stop"></i> Annuler la partie
+                </button>
+            </div>
         </section>
 
-        <!-- Écran de Fin de Partie -->
+        <!-- ==========================================
+             3. ÉCRAN DE FIN DE PARTIE (END GAME)
+             ========================================== -->
         <section id="end-game-screen" class="screen">
-            <h2><i class="fas fa-trophy"></i> Fin de la Partie</h2>
-            <p>Gagnant(e): <span id="winner-name"></span></p>
+            <div class="end-game-hero">
+                <i class="fas fa-trophy trophy-glow-icon"></i>
+                <h2 style="font-size: 2.2rem; font-weight: 900; letter-spacing: -0.02em;">Fin de la Partie !</h2>
+                <p id="winner-celebration-subtitle">Victoire écrasante de <strong id="winner-name" style="color: var(--primary);">-</strong></p>
+            </div>
 
-            <h3><i class="fas fa-chart-bar"></i> Récapitulatif Final</h3>
-            <table id="final-scores-table">
-                <thead>
-                    <tr>
-                        <th>Joueur</th>
-                        <th>Score Final</th>
-                        <th>Contrats Réussis</th>
-                        <th>Contrats Rompus</th>
-                        <th>Abandons</th>
-                        <th>Inversions</th>
-                        <th>Bonus</th>
-                    </tr>
-                </thead>
-                <tbody id="final-scores-tbody"></tbody>
-            </table>
+            <!-- Podium des Vainqueurs -->
+            <div id="podium-section" class="podium-container">
+                <!-- Rempli dynamiquement en JS (Top 3) -->
+            </div>
 
+            <!-- Badges d'Honneur et Récompenses Spéciales -->
+            <div id="honors-container" class="honors-grid">
+                <!-- Rempli dynamiquement en JS -->
+            </div>
+
+            <!-- Tableau récapitulatif final -->
+            <div class="setup-card">
+                <div class="setup-card-header">
+                    <span class="setup-card-title"><i class="fas fa-list-ol"></i> Bilan Détaillé</span>
+                    <span class="badge badge-primary">Règles officielles</span>
+                </div>
+                <table class="scoreboard-table">
+                    <thead>
+                        <tr>
+                            <th>Rang</th>
+                            <th>Joueur</th>
+                            <th>Score Final</th>
+                            <th>Réussis</th>
+                            <th>Rompus</th>
+                            <th>Abandons</th>
+                            <th>Inversions</th>
+                            <th>Bonus</th>
+                        </tr>
+                    </thead>
+                    <tbody id="final-scores-tbody"></tbody>
+                </table>
+            </div>
+
+            <!-- Graphiques d'analyse -->
             <div class="charts-container">
                 <div class="chart-wrapper">
+                    <div class="chart-header">
+                        <h4><i class="fas fa-chart-line" style="color: var(--primary);"></i> Évolution des Scores</h4>
+                        <span class="badge badge-neutral">Manche par manche</span>
+                    </div>
                     <canvas id="score-evolution-chart"></canvas>
                 </div>
                 <div class="chart-wrapper">
+                    <div class="chart-header">
+                        <h4><i class="fas fa-chart-pie" style="color: var(--success);"></i> Performance des Contrats</h4>
+                        <span class="badge badge-neutral">Réussis vs Rompus</span>
+                    </div>
                     <canvas id="contracts-chart"></canvas>
                 </div>
             </div>
 
-            <button id="export-pdf-btn"><i class="fas fa-file-pdf"></i> Exporter PDF</button>
-            <button id="new-game-btn"><i class="fas fa-redo"></i> Nouvelle Partie</button>
+            <div class="setup-actions" style="margin-top: 30px;">
+                <button id="export-pdf-btn" class="btn btn-primary btn-lg" style="flex: 2;">
+                    <i class="fas fa-file-pdf"></i> Télécharger le Rapport Officiel (PDF)
+                </button>
+                <button id="endgame-scoresheet-btn" class="btn btn-secondary btn-lg" style="flex: 1;">
+                    <i class="fas fa-table-list"></i> Feuille de Marque
+                </button>
+                <button id="new-game-btn" class="btn btn-success btn-lg" style="flex: 1;">
+                    <i class="fas fa-redo"></i> Nouvelle Partie
+                </button>
+            </div>
         </section>
     </div>
+
+    <!-- ==========================================
+         MODALES
+         ========================================== -->
+
+    <!-- Modale Feuille de Marque Complète -->
+    <div id="scoresheet-modal" class="modal-overlay">
+        <div class="modal-card" style="max-width: 850px;">
+            <div class="modal-header">
+                <h3><i class="fas fa-table-list" style="color: var(--primary);"></i> Feuille de Marque Complète</h3>
+                <button class="btn btn-ghost btn-icon close-modal-btn" data-modal="scoresheet-modal"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="score-sheet-container" style="margin-top: 0; padding: 0; border: none;">
+                    <table class="score-sheet-table" id="full-scoresheet-table">
+                        <thead id="full-scoresheet-thead"></thead>
+                        <tbody id="full-scoresheet-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-modal-btn" data-modal="scoresheet-modal">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale Règles Rapides -->
+    <div id="rules-modal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fas fa-book-open" style="color: var(--primary);"></i> Règles du Jeu UpDown</h3>
+                <button class="btn btn-ghost btn-icon close-modal-btn" data-modal="rules-modal"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="rules-accordion">
+                    <div class="rules-item">
+                        <div class="rules-summary"><i class="fas fa-bolt"></i> En bref</div>
+                        <div class="rules-content">
+                            UpDown (Escalier) se joue de 3 à 6 joueurs avec un jeu de 52 cartes.
+                            La partie comporte une montée (1 à 10 cartes, ou 1 à 8 si 6 joueurs) puis une descente symétrique.
+                        </div>
+                    </div>
+                    <div class="rules-item">
+                        <div class="rules-summary"><i class="fas fa-calculator"></i> Calcul des Points</div>
+                        <div class="rules-content">
+                            <ul>
+                                <li><strong>Contrat réussi :</strong> +5 points + 5 points par pli réalisé (ex: 3 annoncés, 3 faits = +20 pts).</li>
+                                <li><strong>Contrat rompu :</strong> -5 points - 5 points par pli d'écart (ex: 3 annoncés, 1 fait = -15 pts).</li>
+                                <li><strong>Abandon :</strong> 0 point (cartes non jouées).</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="rules-item">
+                        <div class="rules-summary"><i class="fas fa-shield-halved"></i> Abandons & Inversion</div>
+                        <div class="rules-content">
+                            <ul>
+                                <li><strong>Minimum actif :</strong> Au moins 2 joueurs doivent rester actifs dans la manche.</li>
+                                <li><strong>Inversion de sens :</strong> Coûte 2 abandons (ou 3 pour inverser et abandonner). Un seul changement par manche.</li>
+                                <li><strong>Bonus de perfection :</strong> +60, +30 ou +15 points pour un joueur ayant 10 abandons et 0, 1 ou 2 contrats rompus.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a href="rules.html" class="btn btn-ghost"><i class="fas fa-external-link-alt"></i> Guide complet</a>
+                <button class="btn btn-primary close-modal-btn" data-modal="rules-modal">Compris</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale de Confirmation Générique -->
+    <div id="confirm-modal" class="modal-overlay">
+        <div class="modal-card" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3 id="confirm-modal-title"><i class="fas fa-question-circle" style="color: var(--warning);"></i> Confirmation</h3>
+            </div>
+            <div class="modal-body">
+                <p id="confirm-modal-message" style="font-size: 0.95rem; color: var(--text-secondary);"></p>
+            </div>
+            <div class="modal-footer">
+                <button id="confirm-modal-cancel-btn" class="btn btn-secondary">Annuler</button>
+                <button id="confirm-modal-ok-btn" class="btn btn-danger">Confirmer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Conteneur des Toasts -->
+    <div id="toast-container" class="toast-container"></div>
 
     <script src="script.js"></script>
 </body>

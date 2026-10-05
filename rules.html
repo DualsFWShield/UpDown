@@ -3,183 +3,700 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Règles du Jeu - UpDown / Escalier</title>
+    <title>Guide & Règles Officielles - UpDown (Jeu de l'Escalier)</title>
+    <meta name="description" content="Guide officiel complet et interactif des règles du jeu UpDown / Escalier : cartes, enchères, plis, calcul des points, abandons tactiques, inversions et simulateur de score.">
+    <meta name="theme-color" content="#6366f1">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="UpDown">
+
+    <!-- Google Fonts: Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Design System CSS -->
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <style>
+        .rules-hero {
+            text-align: center;
+            padding: 10px 0 26px;
+            border-bottom: 1px solid var(--border-subtle);
+            margin-bottom: 26px;
+        }
+
+        .rules-hero h2 {
+            font-size: 2.2rem;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            margin-bottom: 8px;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .rules-hero p {
+            color: var(--text-muted);
+            font-size: 1rem;
+            max-width: 620px;
+            margin: 0 auto;
+        }
+
+        /* Quick Navigation Bar */
+        .quick-nav-bar {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 4px 0 16px;
+            margin-bottom: 24px;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+
+        .quick-nav-bar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .quick-nav-btn {
+            white-space: nowrap;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            padding: 8px 14px;
+            border-radius: var(--radius-full);
+            font-size: 0.825rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: all var(--transition-fast);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .quick-nav-btn:hover {
+            background: var(--primary-light);
+            color: var(--primary);
+            border-color: var(--border-accent);
+            transform: translateY(-1px);
+        }
+
+        /* Rule Cards */
+        .rule-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 26px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-xs);
+            transition: border-color var(--transition-fast);
+        }
+
+        .rule-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .rule-card-title {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .rule-card-title i {
+            color: var(--primary);
+            font-size: 1.15rem;
+        }
+
+        /* Visual Escalier Staircase */
+        .staircase-container {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 3px;
+            padding: 20px 10px 10px;
+            background: var(--bg-base);
+            border-radius: var(--radius-md);
+            margin: 18px 0;
+            overflow-x: auto;
+        }
+
+        .stair-step {
+            flex: 1;
+            min-width: 24px;
+            background: var(--primary-light);
+            border: 1px solid var(--border-accent);
+            border-radius: 6px 6px 0 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 6px;
+            font-weight: 800;
+            font-size: 0.8rem;
+            color: var(--primary-hover);
+            transition: transform var(--transition-fast), background var(--transition-fast);
+        }
+
+        .stair-step:hover {
+            transform: translateY(-4px);
+            background: var(--primary);
+            color: white;
+        }
+
+        .stair-peak {
+            background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%) !important;
+            color: white !important;
+            border-color: #d97706 !important;
+            box-shadow: 0 4px 10px var(--warning-glow);
+        }
+
+        /* Interactive Simulator Box */
+        .simulator-box {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(168, 85, 247, 0.08) 100%);
+            border: 2px solid var(--border-accent);
+            border-radius: var(--radius-md);
+            padding: 22px;
+            margin: 20px 0;
+        }
+
+        .sim-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+
+        .sim-field label {
+            display: block;
+            font-size: 0.775rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .sim-field select, .sim-field input {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-surface);
+            font-family: var(--font-sans);
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: var(--text-primary);
+        }
+
+        .sim-result-badge {
+            padding: 16px 20px;
+            border-radius: var(--radius-md);
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .sim-result-title {
+            font-weight: 800;
+            font-size: 1.15rem;
+        }
+
+        .sim-result-formula {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .sim-points-val {
+            font-size: 1.6rem;
+            font-weight: 900;
+        }
+
+        /* Example callouts */
+        .callout-box {
+            background: var(--bg-base);
+            border-left: 4px solid var(--primary);
+            border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+            padding: 14px 18px;
+            margin: 14px 0;
+            font-size: 0.925rem;
+            line-height: 1.6;
+        }
+
+        .callout-box.success { border-left-color: var(--success); }
+        .callout-box.warning { border-left-color: var(--warning); }
+        .callout-box.danger { border-left-color: var(--danger); }
+
+        .rules-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 4px;
+            margin: 14px 0;
+        }
+
+        .rules-table th {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            padding: 8px 12px;
+            text-align: left;
+        }
+
+        .rules-table td {
+            background: var(--bg-base);
+            padding: 10px 12px;
+            font-size: 0.9rem;
+        }
+
+        .rules-table tr td:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); font-weight: 700; }
+        .rules-table tr td:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+    </style>
 </head>
 <body>
     <div class="container">
-        <button id="theme-toggle-btn"><i class="fas fa-moon"></i> Mode Sombre</button>
-        <h1><i class="fas fa-book"></i> Règles du Jeu - UpDown</h1>
+        <!-- Header -->
+        <header class="app-header">
+            <div class="brand-section" onclick="window.location.href='index.html'">
+                <div class="brand-icon-wrapper">
+                    <i class="fas fa-layer-group"></i>
+                </div>
+                <div class="brand-titles">
+                    <h1>UpDown <span class="badge badge-primary">Guide Officiel</span></h1>
+                    <span class="tagline">Manuel complet des règles & arbitrage</span>
+                </div>
+            </div>
 
-        <!-- Résumé rapide pour lecture rapide -->
-        <section>
-            <h2><i class="fas fa-bolt"></i> En bref</h2>
-            <ul>
-                <li>Joueurs : 3 à 5.</li>
-                <li>Partie : 20 manches (montée 1→10, descente 10→1).</li>
-                <li>Chaque manche : annonce du nombre de plis, puis jeu. Points : +5 par pronostic réussi +5 par pli réussi (symétrique en négatif si raté).</li>
-                <li>Option : abandons (configurable par table). Bonus spécifiques si beaucoup d'abandons correctement pronostiqués.</li>
+            <div class="header-actions">
+                <button onclick="window.location.href='index.html'" class="btn btn-primary btn-chip">
+                    <i class="fas fa-arrow-left"></i> <span>Table de Jeu</span>
+                </button>
+                <button id="theme-toggle-btn" class="btn btn-ghost btn-icon" title="Changer de thème">
+                    <i class="fas fa-moon"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Hero -->
+        <div class="rules-hero">
+            <h2>Livre des Règles Officielles</h2>
+            <p>Maîtrisez l'ensemble des subtilités du jeu de l'Escalier (UpDown) : pronostics, calculs de points, gestion des abandons et tactiques d'inversion.</p>
+        </div>
+
+        <!-- Quick Jump Navigation -->
+        <nav class="quick-nav-bar" aria-label="Navigation rapide">
+            <a href="#section-bref" class="quick-nav-btn"><i class="fas fa-bolt"></i> En bref</a>
+            <a href="#section-cartes" class="quick-nav-btn"><i class="fas fa-clone"></i> Cartes & Atout</a>
+            <a href="#section-escalier" class="quick-nav-btn"><i class="fas fa-stairs"></i> L'Escalier</a>
+            <a href="#section-points" class="quick-nav-btn"><i class="fas fa-calculator"></i> Calcul des Points</a>
+            <a href="#section-simulateur" class="quick-nav-btn"><i class="fas fa-flask"></i> Simulateur</a>
+            <a href="#section-abandons" class="quick-nav-btn"><i class="fas fa-shield-halved"></i> Abandons & Inversion</a>
+            <a href="#section-fin" class="quick-nav-btn"><i class="fas fa-trophy"></i> Victoire & Départage</a>
+        </nav>
+
+        <!-- 1. En Bref -->
+        <section id="section-bref" class="rule-card">
+            <div class="rule-card-header">
+                <span class="rule-card-title"><i class="fas fa-bolt"></i> 1. Les Fondamentaux en Bref</span>
+                <span class="badge badge-primary">Règles de base</span>
+            </div>
+            <p style="color: var(--text-secondary); line-height: 1.7;">
+                <strong>UpDown (ou Escalier)</strong> est un jeu de levées et de contrat pour <strong>3 à 6 joueurs</strong>, joué avec un jeu traditionnel de 52 cartes.
+            </p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 14px;">
+                <div class="callout-box">
+                    <strong>🎯 Objectif</strong><br>
+                    Prédire avec une précision chirurgicale le nombre exact de plis que vous allez réaliser à chaque manche.
+                </div>
+                <div class="callout-box warning">
+                    <strong>⚖️ Sanction symétrique</strong><br>
+                    Un contrat réussi rapporte des points, un contrat raté inflige une pénalité proportionnelle à l'écart de plis !
+                </div>
+                <div class="callout-box success">
+                    <strong>🛡️ Tactique</strong><br>
+                    Utilisez vos abandons et retournez le sens de la table pour saboter vos adversaires.
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Cartes et Atout -->
+        <section id="section-cartes" class="rule-card">
+            <div class="rule-card-header">
+                <span class="rule-card-title"><i class="fas fa-clone"></i> 2. Jeu de Carte, Atout & Valeurs</span>
+                <span class="badge badge-neutral">52 Cartes</span>
+            </div>
+            <ul style="padding-left: 20px; color: var(--text-secondary); line-height: 1.7;">
+                <li><strong>Hiérarchie des cartes :</strong> As (plus fort) &gt; Roi &gt; Dame &gt; Valet &gt; 10 &gt; 9 &gt; 8 &gt; 7 &gt; 6 &gt; 5 &gt; 4 &gt; 3 &gt; 2 (plus faible).</li>
+                <li><strong>Couleur d'Atout :</strong> À chaque manche, après la distribution, la carte suivante du talon est retournée face visible. Sa couleur définit l'atout pour la manche.</li>
+                <li><strong>Obligation de fournir :</strong> Chaque joueur doit obligatoirement fournir la couleur demandée s'il en possède. S'il n'en a pas, il est libre de couper (jouer atout) ou de se défausser d'une autre couleur.</li>
+                <li><strong>Gain du pli :</strong> La plus forte carte d'atout remporte le pli. S'il n'y a pas d'atout joué, la plus forte carte dans la couleur menée remporte le pli. Le gagnant du pli entame le pli suivant.</li>
             </ul>
         </section>
 
-        <section>
-            <h2><i class="fas fa-users"></i> Participants & placement</h2>
-            <ul>
-                <li>3 à 5 joueurs.</li>
-                <li>Tirage d'une carte pour définir l'ordre : plus faible commence, couleurs : Trèfle &lt; Carreau &lt; Cœur &lt; Pique.</li>
-            </ul>
+        <!-- 3. Structure de l'Escalier -->
+        <section id="section-escalier" class="rule-card">
+            <div class="rule-card-header">
+                <span class="rule-card-title"><i class="fas fa-stairs"></i> 3. La Structure de l'Escalier (Montée & Descente)</span>
+                <span class="badge badge-primary">20 ou 16 Manches</span>
+            </div>
+            <p style="color: var(--text-secondary); line-height: 1.6;">
+                La partie se déroule en deux phases symétriques. Le nombre de cartes distribuées à chaque manche augmente jusqu'à un sommet avant de redescendre jusqu'à 1 carte :
+            </p>
+
+            <!-- Escalier visuel -->
+            <div class="staircase-container" title="Progression de l'escalier (1 à 10 cartes)">
+                <div class="stair-step" style="height: 30px;">1</div>
+                <div class="stair-step" style="height: 40px;">2</div>
+                <div class="stair-step" style="height: 50px;">3</div>
+                <div class="stair-step" style="height: 60px;">4</div>
+                <div class="stair-step" style="height: 70px;">5</div>
+                <div class="stair-step" style="height: 80px;">6</div>
+                <div class="stair-step" style="height: 90px;">7</div>
+                <div class="stair-step" style="height: 100px;">8</div>
+                <div class="stair-step" style="height: 110px;">9</div>
+                <div class="stair-step stair-peak" style="height: 125px;">10</div>
+                <div class="stair-step stair-peak" style="height: 125px;">10</div>
+                <div class="stair-step" style="height: 110px;">9</div>
+                <div class="stair-step" style="height: 100px;">8</div>
+                <div class="stair-step" style="height: 90px;">7</div>
+                <div class="stair-step" style="height: 80px;">6</div>
+                <div class="stair-step" style="height: 70px;">5</div>
+                <div class="stair-step" style="height: 60px;">4</div>
+                <div class="stair-step" style="height: 50px;">3</div>
+                <div class="stair-step" style="height: 40px;">2</div>
+                <div class="stair-step" style="height: 30px;">1</div>
+            </div>
+
+            <table class="rules-table">
+                <thead>
+                    <tr>
+                        <th>Configuration</th>
+                        <th>Nombre de Manches</th>
+                        <th>Pic de Cartes</th>
+                        <th>Cartes en Jeu au Sommet</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>3 à 5 Joueurs</td>
+                        <td>20 manches</td>
+                        <td>10 cartes (Manches 10 & 11)</td>
+                        <td>50 cartes max (sur 52)</td>
+                    </tr>
+                    <tr>
+                        <td>6 Joueurs</td>
+                        <td>16 manches</td>
+                        <td>8 cartes (Manches 8 & 9)</td>
+                        <td>48 cartes max (sur 52)</td>
+                    </tr>
+                </tbody>
+            </table>
         </section>
 
-        <section>
-            <h2><i class="fas fa-gamepad"></i> Principes du jeu</h2>
-            <ul>
-                <li>Jeu : 52 cartes (sans jokers).</li>
-                <li>Atout : carte révélée sur le talon après la distribution.</li>
-                <li>Suivre la couleur si possible ; sinon couper (atout) ou se défausser.</li>
-                <li>Atout l'emporte sur toute autre couleur ; sinon la couleur menée décide le pli.</li>
-            </ul>
+        <!-- 4. Calcul des Points -->
+        <section id="section-points" class="rule-card">
+            <div class="rule-card-header">
+                <span class="rule-card-title"><i class="fas fa-calculator"></i> 4. Barème Officiel de Points</span>
+                <span class="badge badge-success">Précision Récompensée</span>
+            </div>
+
+            <div class="callout-box success">
+                <strong>✅ Contrat Réussi (Nombre de plis égal à l'annonce) :</strong><br>
+                Gain de <strong>+5 points de base</strong> + <strong>+5 points par pli réalisé</strong>.<br>
+                <em>Formule : <code>Score = 5 + (5 × Plis)</code></em>
+            </div>
+
+            <div class="callout-box danger">
+                <strong>❌ Contrat Rompu (Nombre de plis différent de l'annonce) :</strong><br>
+                Pénalité de <strong>-5 points de base</strong> - <strong>-5 points par pli d'écart</strong> (en trop ou en moins).<br>
+                <em>Formule : <code>Score = -5 - (5 × |Annonce - Plis|)</code></em>
+            </div>
+
+            <div class="callout-box warning">
+                <strong>🛡️ Abandon Déclaré :</strong><br>
+                Le joueur marque exactement <strong>0 point</strong> pour la manche. Ses cartes sont défaussées face cachée et il ne participe pas aux plis.
+            </div>
+
+            <table class="rules-table">
+                <thead>
+                    <tr>
+                        <th>Annonce</th>
+                        <th>Plis Réalisés</th>
+                        <th>Différence</th>
+                        <th>Calcul Détaillé</th>
+                        <th>Points Marqués</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>3 plis</td>
+                        <td>3 plis</td>
+                        <td>Exact (0)</td>
+                        <td>5 + (3 × 5)</td>
+                        <td style="color: var(--success); font-weight: 800;">+20 pts</td>
+                    </tr>
+                    <tr>
+                        <td>0 pli</td>
+                        <td>0 pli</td>
+                        <td>Exact (0)</td>
+                        <td>5 + (0 × 5)</td>
+                        <td style="color: var(--success); font-weight: 800;">+5 pts</td>
+                    </tr>
+                    <tr>
+                        <td>3 plis</td>
+                        <td>1 pli</td>
+                        <td>Écart de 2</td>
+                        <td>-5 - (2 × 5)</td>
+                        <td style="color: var(--danger); font-weight: 800;">-15 pts</td>
+                    </tr>
+                    <tr>
+                        <td>1 pli</td>
+                        <td>3 plis</td>
+                        <td>Écart de 2</td>
+                        <td>-5 - (2 × 5)</td>
+                        <td style="color: var(--danger); font-weight: 800;">-15 pts</td>
+                    </tr>
+                    <tr>
+                        <td>0 pli</td>
+                        <td>1 pli</td>
+                        <td>Écart de 1</td>
+                        <td>-5 - (1 × 5)</td>
+                        <td style="color: var(--danger); font-weight: 800;">-10 pts</td>
+                    </tr>
+                    <tr>
+                        <td>Abandon</td>
+                        <td>-</td>
+                        <td>-</td>
+                        <td>Score neutre</td>
+                        <td style="color: var(--text-muted); font-weight: 800;">0 pt</td>
+                    </tr>
+                </tbody>
+            </table>
         </section>
 
-        <section>
-            <h2><i class="fas fa-layer-group"></i> Structure de la partie</h2>
-            <p>20 manches : montée (1→10) puis descente (10→1). Le donneur passe (sens horaire par défaut), sauf inversion payée.</p>
+        <!-- 5. Simulateur de Score Interactif -->
+        <section id="section-simulateur" class="rule-card">
+            <div class="rule-card-header">
+                <span class="rule-card-title"><i class="fas fa-flask"></i> 5. Simulateur Interactif de Score</span>
+                <span class="badge badge-primary">Testez en Direct</span>
+            </div>
+            <p style="color: var(--text-secondary); margin-bottom: 14px;">
+                Modifiez les valeurs ci-dessous pour tester et visualiser instantanément le calcul de vos points selon votre scénario de jeu :
+            </p>
+
+            <div class="simulator-box">
+                <div class="sim-grid">
+                    <div class="sim-field">
+                        <label for="sim-status">Action</label>
+                        <select id="sim-status">
+                            <option value="play" selected>Jouer la manche</option>
+                            <option value="abandon">Abandonner</option>
+                        </select>
+                    </div>
+                    <div class="sim-field">
+                        <label for="sim-bid">Annonce</label>
+                        <input type="number" id="sim-bid" min="0" max="10" value="2">
+                    </div>
+                    <div class="sim-field">
+                        <label for="sim-tricks">Plis Réalisés</label>
+                        <input type="number" id="sim-tricks" min="0" max="10" value="2">
+                    </div>
+                </div>
+
+                <div class="sim-result-badge">
+                    <div>
+                        <div id="sim-res-title" class="sim-result-title" style="color: var(--success);">Contrat Réussi !</div>
+                        <div id="sim-res-formula" class="sim-result-formula">5 + (2 × 5) = +15 points</div>
+                    </div>
+                    <div id="sim-res-pts" class="sim-points-val" style="color: var(--success);">+15 pts</div>
+                </div>
+            </div>
         </section>
 
-        <section>
-            <h2><i class="fas fa-hand-paper"></i> Abandons (optionnels)</h2>
-            <p>La table choisit si elle autorise les abandons et combien par montée/descente. Par défaut ici : 5 montée / 5 descente.</p>
+        <!-- 6. Abandons et Inversions -->
+        <section id="section-abandons" class="rule-card">
+            <div class="rule-card-header">
+                <span class="rule-card-title"><i class="fas fa-shield-halved"></i> 6. Règles des Abandons & Inversions de Sens</span>
+                <span class="badge badge-warning">Règles Stratégiques</span>
+            </div>
 
-            <details>
-                <summary>Règles détaillées (cliquer pour ouvrir)</summary>
-                <h4>Quota par joueur</h4>
-                <ul>
-                    <li>Par défaut : jusqu'à 5 abandons pendant la montée et jusqu'à 5 pendant la descente.</li>
-                    <li>La table peut configurer différemment (ex. 3 montée / 2 descente).</li>
+            <p style="color: var(--text-secondary); line-height: 1.7;">
+                Les abandons permettent d'éviter les manches risquées. Ils sont configurés au départ (0, 1, 3 ou 5). Le quota s'applique <strong>distinctement pour la montée et pour la descente</strong> (ex. 5 en montée + 5 en descente = 10 abandons au total).
+            </p>
+
+            <div class="callout-box warning" style="margin-top: 14px;">
+                <strong>⚠️ Règle Sacrée : Au moins 2 joueurs actifs par manche !</strong><br>
+                Une manche ne peut jamais être jouée par un seul joueur. Le système verrouille automatiquement les abandons dès que la limite est atteinte :
+                <ul style="padding-left: 20px; margin-top: 6px;">
+                    <li>À 3 joueurs : <strong>maximum 1 abandon</strong> par manche.</li>
+                    <li>À 4 joueurs : <strong>maximum 2 abandons</strong> par manche.</li>
+                    <li>À 5 joueurs : <strong>maximum 3 abandons</strong> par manche.</li>
+                    <li>À 6 joueurs : <strong>maximum 4 abandons</strong> par manche.</li>
                 </ul>
+            </div>
 
-                <h4>Contrainte minimale</h4>
-                <ul>
-                    <li>Chaque manche doit avoir au moins 2 joueurs actifs.</li>
-                    <li>Limite d'abandons simultanés : 5 joueurs → max 3, 4 joueurs → max 2, 3 joueurs → max 1.</li>
-                </ul>
-
-                <h4>Procédure</h4>
-                <ul>
-                    <li>L'abandon s'annonce en silence (jetons sur cartes face cachée).</li>
-                    <li>Les cartes abandonnées restent secrètes.</li>
-                    <li>Le joueur peut regarder ou non ses cartes avant d'abandonner.</li>
-                </ul>
-            </details>
-        </section>
-
-        <section>
-            <h2><i class="fas fa-random"></i> Changement de sens</h2>
-            <p>Possible en payant avec ses abandons (coût standard 2 abandons). Option : abandon + inversion = 3 abandons.</p>
-            <details>
-                <summary>Détails</summary>
-                <ul>
-                    <li>Le donneur conserve la distribution, seul l'ordre des receveurs s'inverse.</li>
-                    <li>Un seul changement autorisé par manche : le premier joueur qui paye verrouille la décision pour la manche.</li>
-                </ul>
-            </details>
-        </section>
-
-        <section>
-            <h2><i class="fas fa-calculator"></i> Comptage des points (rapide)</h2>
-            <ul>
-                <li>Pronostic respecté : +5 points.</li>
-                <li>Chaque pli réalisé : +5 points (cumulés).</li>
-                <li>Pronostic raté : -5 points (et -5 par pli d'écart).</li>
+            <h4 style="margin: 20px 0 8px; font-weight: 800; color: var(--text-primary);"><i class="fas fa-rotate" style="color: var(--primary);"></i> Inversion du Sens de Distribution</h4>
+            <p style="color: var(--text-secondary); line-height: 1.7;">
+                Pendant la phase d'annonces, un joueur peut payer avec ses abandons pour renverser le sens de jeu (horaire &harr; anti-horaire) :
+            </p>
+            <ul style="padding-left: 20px; color: var(--text-secondary); line-height: 1.7;">
+                <li><strong>Inverser (coût 2 abandons) :</strong> Le joueur joue normalement son contrat, mais l'ordre de parole et de distribution s'inverse.</li>
+                <li><strong>Inverser + Abandonner (coût 3 abandons) :</strong> Le joueur inverse le sens ET abandonne sa manche (score = 0).</li>
+                <li><strong>Un seul changement par manche :</strong> Le premier joueur qui clique et valide verrouille l'inversion pour cette manche.</li>
             </ul>
 
-            <details>
-                <summary>Exemples</summary>
-                <ul>
-                    <li>Annonce 3, réalise 3 → 5 + (3×5) = 20 points.</li>
-                    <li>Annonce 3, réalise 1 → -5 + (-2×5) = -15 points.</li>
-                    <li>Annonce 3, réalise 4 → -5 + (-1×5) = -10 points.</li>
-                </ul>
-            </details>
-
-            <h4>Bonus spécial (pour joueurs ayant beaucoup abandonné)</h4>
-            <ul>
-                <li>10 abandons et 10 pronostics respectés → bonus +60 points.</li>
-                <li>10 abandons et 9 pronostics respectés → +30 points.</li>
-                <li>10 abandons et 8 pronostics respectés → +15 points.</li>
-            </ul>
+            <h4 style="margin: 20px 0 8px; font-weight: 800; color: var(--text-primary);"><i class="fas fa-gem" style="color: var(--warning);"></i> Bonus de Perfection</h4>
+            <p style="color: var(--text-secondary); line-height: 1.7;">
+                Si l'option 5 abandons et le bonus sont cochés, un joueur ayant consommé la totalité de ses <strong>10 abandons</strong> reçoit une prime majeure s'il réussit ses manches jouées :
+            </p>
+            <table class="rules-table">
+                <thead>
+                    <tr>
+                        <th>Conditions Réunies</th>
+                        <th>Prime Accordée</th>
+                        <th>Impact</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>10 abandons & <strong>0 contrat rompu</strong></td>
+                        <td style="color: var(--warning); font-weight: 800;">+60 points</td>
+                        <td>Réussite parfaite des 10 manches jouées</td>
+                    </tr>
+                    <tr>
+                        <td>10 abandons & <strong>1 contrat rompu</strong></td>
+                        <td style="color: var(--warning); font-weight: 800;">+30 points</td>
+                        <td>9 manches réussies sur 10</td>
+                    </tr>
+                    <tr>
+                        <td>10 abandons & <strong>2 contrats rompus</strong></td>
+                        <td style="color: var(--warning); font-weight: 800;">+15 points</td>
+                        <td>8 manches réussies sur 10</td>
+                    </tr>
+                </tbody>
+            </table>
         </section>
 
-        <section>
-            <h2><i class="fas fa-exclamation-triangle"></i> Pénalités & départage</h2>
-            <ul>
-                <li>Mauvais nombre de cartes après début de manche : -10 points.</li>
-                <li>Parler pendant le jeu (selon accord) : -5 points.</li>
-                <li>En cas d'égalité de score : le joueur avec le moins d'erreurs de pronostic l'emporte.</li>
-            </ul>
+        <!-- 7. Victoire et Départage -->
+        <section id="section-fin" class="rule-card">
+            <div class="rule-card-header">
+                <span class="rule-card-title"><i class="fas fa-trophy"></i> 7. Fin de Partie & Critères de Départage</span>
+                <span class="badge badge-primary">Arbitrage Officiel</span>
+            </div>
+            <p style="color: var(--text-secondary); line-height: 1.7;">
+                Au terme de la dernière manche (M20 ou M16), le joueur totalisant le plus grand nombre de points est couronné champion.
+            </p>
+            <div class="callout-box">
+                <strong>⚖️ Départage Officiel en cas d'Égalité de Points :</strong>
+                <ol style="padding-left: 20px; margin-top: 6px;">
+                    <li><strong>Moins d'erreurs :</strong> Le joueur ayant rompu le moins de contrats (plus petit nombre de <em>contrats rompus</em>) gagne.</li>
+                    <li><strong>Plus de contrats réalisés :</strong> Si l'égalité persiste, le joueur ayant réussi le plus de contrats l'emporte.</li>
+                </ol>
+            </div>
         </section>
 
-        <section>
-            <h2><i class="fas fa-flag-checkered"></i> Fin de la partie</h2>
-            <p>Après la dernière manche, le meilleur score gagne (départage par erreurs de pronostic si nécessaire).</p>
-        </section>
-
-        <section>
-            <h2><i class="fas fa-laptop-code"></i> Fonctionnalités de l'application</h2>
-            <p>Cette application aide à gérer une partie de UpDown / Escalier et apporte les fonctionnalités suivantes :</p>
-            <ul>
-                <li><strong>Configuration flexible</strong> — choix du nombre de joueurs et du quota d'abandons (0,1,3,5) et activation du bonus spécial.</li>
-                <li><strong>Interface guidée</strong> — indication du donneur, sens de distribution (horaire / anti-horaire), et du joueur ayant la parole (♦).</li>
-                <li><strong>Gestion des abandons</strong> — cases à cocher pour déclarer un abandon ; l'application applique les limites simultanées selon le nombre de joueurs.</li>
-                <li><strong>Inversion du sens</strong> — boutons disponibles en phase d'annonce pour inverser la distribution (coût en abandons : 2 ou 3 si combiné avec abandon).</li>
-                <li><strong>Validations automatiques</strong> — l'app vérifie que les annonces sont dans l'intervalle autorisé, empêche moins de deux joueurs actifs, et exige que le total des levées saisies égale le nombre de cartes de la manche.</li>
-                <li><strong>Annulation (Corriger)</strong> — bouton "Corriger" pour annuler la dernière manche et restaurer scores/états (abandons, inversions, historiques).</li>
-                <li><strong>Sauvegarde & reprise</strong> — l'état est stocké dans localStorage : vous pouvez reprendre une partie en cours.</li>
-                <li><strong>Export PDF</strong> — export du récapitulatif (scores finaux, tableaux, et graphiques) via jsPDF + autoTable.</li>
-                <li><strong>Graphiques</strong> — évolution des scores et performance des contrats affichées en fin de partie.</li>
-                <li><strong>Modes de test</strong> — bouton "Créer une Partie Test" et "Remplir Scores Automatiquement" pour simuler une partie et tester l'interface.</li>
-                <li><strong>Thème</strong> — bascule Clair/Sombre conservée entre sessions via localStorage.</li>
-            </ul>
-
-            <details>
-                <summary>Comportements et validations précises</summary>
-                <ul>
-                    <li>Les annonces numériques sont forcées entre 0 et le nombre de cartes de la manche.</li>
-                    <li>Lors d'abandon, la case rend l'input d'annonce inactif et la partie ignore ces cartes (elles restent secrètes).</li>
-                    <li>La vérification des levées exige que la somme des levées déclarées par les joueurs actifs soit exactement égale au nombre de cartes de la manche ; sinon l'app refuse la validation.</li>
-                    <li>Si un joueur paie l'inversion (2 ou 3 abandons), l'application décrémente ses possibilités d'abandon et marque l'inversion pour la manche dans l'historique.</li>
-                    <li>Le bouton "Corriger" restaure scores, historiques, compteurs d'abandons et sens de distribution comme avant la manche annulée.</li>
-                    <li>L'export PDF inclut le tableau récapitulatif des manches et capture les canvases des graphiques si disponibles.</li>
-                </ul>
-            </details>
-
-            <p>Usage recommandé : paramétrez les options d'abandon et le bonus avant de cliquer <em>Commencer</em>. L'application applique strictement les règles configurées pour éviter les erreurs de saisie pendant la partie.</p>
-        </section>
-
-        <button onclick="window.location.href='index.html'"><i class="fas fa-arrow-left"></i> Retour à l'accueil</button>
+        <!-- Bouton Retour au jeu -->
+        <div style="text-align: center; margin: 30px 0 20px;">
+            <button onclick="window.location.href='index.html'" class="btn btn-primary btn-lg">
+                <i class="fas fa-play"></i> Rejoindre la Table de Jeu
+            </button>
+        </div>
     </div>
 
     <script>
+        // --- Thème Sombre / Clair ---
         function applyTheme(theme) {
+            const btn = document.getElementById('theme-toggle-btn');
             if (theme === 'dark') {
                 document.body.classList.add('dark-mode');
-                document.getElementById('theme-toggle-btn').innerHTML = '<i class="fas fa-sun"></i> Mode Clair';
+                btn.innerHTML = '<i class="fas fa-sun"></i>';
             } else {
                 document.body.classList.remove('dark-mode');
-                document.getElementById('theme-toggle-btn').innerHTML = '<i class="fas fa-moon"></i> Mode Sombre';
+                btn.innerHTML = '<i class="fas fa-moon"></i>';
             }
         }
 
-        // Charger le thème depuis le localStorage
-        const savedTheme = localStorage.getItem('theme') || 'light';
+        const savedTheme = localStorage.getItem('theme') || 'dark';
         applyTheme(savedTheme);
 
         document.getElementById('theme-toggle-btn').addEventListener('click', () => {
-            const isDarkMode = document.body.classList.toggle('dark-mode');
-            const newTheme = isDarkMode ? 'dark' : 'light';
+            const isDark = document.body.classList.toggle('dark-mode');
+            const newTheme = isDark ? 'dark' : 'light';
             localStorage.setItem('theme', newTheme);
             applyTheme(newTheme);
         });
+
+        // --- Simulateur de Score Interactif ---
+        const simStatus = document.getElementById('sim-status');
+        const simBid = document.getElementById('sim-bid');
+        const simTricks = document.getElementById('sim-tricks');
+        const simResTitle = document.getElementById('sim-res-title');
+        const simResFormula = document.getElementById('sim-res-formula');
+        const simResPts = document.getElementById('sim-res-pts');
+
+        function updateSimulator() {
+            if (simStatus.value === 'abandon') {
+                simBid.disabled = true;
+                simTricks.disabled = true;
+                simResTitle.textContent = "Abandon Tactique";
+                simResTitle.style.color = "var(--text-muted)";
+                simResFormula.textContent = "Aucun point marqué ni perdu (Score = 0)";
+                simResPts.textContent = "0 pt";
+                simResPts.style.color = "var(--text-muted)";
+                return;
+            }
+
+            simBid.disabled = false;
+            simTricks.disabled = false;
+
+            const bid = parseInt(simBid.value, 10) || 0;
+            const tricks = parseInt(simTricks.value, 10) || 0;
+
+            if (bid === tricks) {
+                const pts = 5 + (5 * tricks);
+                simResTitle.textContent = "Contrat Réussi !";
+                simResTitle.style.color = "var(--success)";
+                simResFormula.textContent = `5 + (${tricks} × 5) = +${pts} points`;
+                simResPts.textContent = `+${pts} pts`;
+                simResPts.style.color = "var(--success)";
+            } else {
+                const diff = Math.abs(bid - tricks);
+                const pts = -(5 + (5 * diff));
+                simResTitle.textContent = `Contrat Rompu (Écart : ${diff} pli${diff > 1 ? 's' : ''})`;
+                simResTitle.style.color = "var(--danger)";
+                simResFormula.textContent = `-5 - (${diff} × 5) = ${pts} points`;
+                simResPts.textContent = `${pts} pts`;
+                simResPts.style.color = "var(--danger)";
+            }
+        }
+
+        simStatus.addEventListener('change', updateSimulator);
+        simBid.addEventListener('input', updateSimulator);
+        simTricks.addEventListener('input', updateSimulator);
+        updateSimulator();
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW registration error:', err));
+        }
     </script>
 </body>
 </html>

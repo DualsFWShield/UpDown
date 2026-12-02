@@ -1,9 +1,15 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html
+    lang="fr"
+    data-dfws-app="updown"
+    data-dfws-default-style="standard"
+    data-dfws-default-preset="iris-void"
+>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Guide & Règles Officielles - UpDown (Jeu de l'Escalier)</title>
+    <script>(function(){try{var r=document.documentElement,id=r.getAttribute('data-dfws-app')||'updown',s=JSON.parse(localStorage.getItem('dfws_theme_v1_'+id)||localStorage.getItem('dfws_theme_v1_shared')||'{}');r.setAttribute('data-dfws-style',s.style||r.getAttribute('data-dfws-default-style')||'standard');r.setAttribute('data-dfws-preset',s.preset||r.getAttribute('data-dfws-default-preset')||'iris-void');if(s.preset==='light')r.setAttribute('data-dfws-scheme','light');}catch(_){}})();</script>
     <meta name="description" content="Guide officiel complet et interactif des règles du jeu UpDown / Escalier : cartes, enchères, plis, calcul des points, abandons tactiques, inversions et simulateur de score.">
     <meta name="theme-color" content="#6366f1">
     <link rel="manifest" href="manifest.json">
@@ -23,7 +29,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
     <!-- Design System CSS -->
+    <link rel="stylesheet" href="https://ui.dualsfwshield.be/DFWS-Core/css/dfws-core.css" crossorigin="anonymous">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="dfws-adapter.css">
 
     <style>
         .rules-hero {
@@ -701,5 +709,6 @@
             navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW registration error:', err));
         }
     </script>
+    <script type="module" src="dfws-bridge.js"></script>
 </body>
 </html>

@@ -1,9 +1,15 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html
+    lang="fr"
+    data-dfws-app="updown"
+    data-dfws-default-style="standard"
+    data-dfws-default-preset="iris-void"
+>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>UpDown - Compteur de Points Escalier</title>
+    <script>(function(){try{var r=document.documentElement,id=r.getAttribute('data-dfws-app')||'updown',s=JSON.parse(localStorage.getItem('dfws_theme_v1_'+id)||localStorage.getItem('dfws_theme_v1_shared')||'{}');r.setAttribute('data-dfws-style',s.style||r.getAttribute('data-dfws-default-style')||'standard');r.setAttribute('data-dfws-preset',s.preset||r.getAttribute('data-dfws-default-preset')||'iris-void');if(s.preset==='light')r.setAttribute('data-dfws-scheme','light');}catch(_){}})();</script>
     <meta name="description" content="Compteur de points moderne et complet pour le jeu de cartes de l'Escalier (UpDown). Gestion des annonces, levées, abandons, inversions et export PDF.">
     <meta name="theme-color" content="#6366f1">
     <link rel="manifest" href="manifest.json">
@@ -23,7 +29,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
     <!-- CSS Custom Design System -->
+    <link rel="stylesheet" href="https://ui.dualsfwshield.be/DFWS-Core/css/dfws-core.css" crossorigin="anonymous">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="dfws-adapter.css">
 
     <!-- Librairies pour les graphiques & exports -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -54,6 +62,12 @@
                 </button>
                 <button id="theme-toggle-btn" class="btn btn-ghost btn-icon" title="Changer de thème">
                     <i class="fas fa-moon"></i>
+                </button>
+                <button type="button" id="btn-updown-appearance" class="btn btn-ghost btn-icon" title="Apparence &amp; Thème DFWS" aria-label="Apparence &amp; Thème DFWS">
+                    🎨
+                </button>
+                <button type="button" id="btn-updown-switcher" class="btn btn-ghost btn-icon" title="Suite DFWApps" aria-label="Ouvrir le sélecteur d'applications DFWApps">
+                    ⊞
                 </button>
             </div>
         </header>
@@ -526,5 +540,6 @@
     <div id="toast-container" class="toast-container"></div>
 
     <script src="script.js"></script>
+    <script type="module" src="dfws-bridge.js"></script>
 </body>
 </html>

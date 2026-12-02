@@ -1,0 +1,12 @@
+{
+    "android":  {
+                    "allowMixedContent":  true
+                },
+    "appName":  "DFWUpDown",
+    "server":  {
+                   "androidScheme":  "https"
+               },
+    "webDir":  "www",
+    "appId":  "be.dualsfwshield.dfwupdown",
+    "bundledWebRuntime":  false
+}

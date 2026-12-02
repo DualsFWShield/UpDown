@@ -1,7 +1,7 @@
 {
-  "name": "UpDown - Compteur de Points Escalier",
-  "short_name": "UpDown",
-  "description": "Compteur de points professionnel et moderne pour le jeu de cartes de l'Escalier (UpDown).",
+  "name": "DFWUpDown — Compteur de Points Escalier",
+  "short_name": "DFWUpDown",
+  "description": "Compteur de points professionnel et moderne pour le jeu de cartes de l'Escalier (DFWUpDown).",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

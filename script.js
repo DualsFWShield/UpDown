@@ -183,10 +183,38 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Sauvegarde & Restauration LocalStorage ---
     const STORAGE_KEY = 'escalierGameState_v2';
 
+    function syncUpDownNativeWidget() {
+        try {
+            const plugin = window.Capacitor?.Plugins?.DFWWidget;
+            if (!plugin?.updateWidget) return;
+            const players = Array.isArray(gameState.players) ? gameState.players : [];
+            const hasActive = players.length > 0 && gameState.currentRound < gameState.totalRounds;
+            const roundNum = hasActive ? (gameState.currentRound + 1) : 1;
+            const cards = Array.isArray(gameState.roundCardSequence) && gameState.roundCardSequence[gameState.currentRound]
+                ? gameState.roundCardSequence[gameState.currentRound]
+                : 1;
+            const sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
+            const phaseLabel = hasActive
+                ? (gameState.currentPhase === 'tricks' ? 'Plis' : 'Enchères')
+                : 'Prêt';
+
+            plugin.updateWidget({
+                roundLabel: hasActive ? `Manche ${roundNum}/${gameState.totalRounds}` : 'Aucune manche active',
+                roundShort: `R${roundNum}`,
+                phaseLabel: hasActive ? `${phaseLabel} · ${cards} cartes` : 'Prêt',
+                cardsCount: String(cards),
+                topScore: sorted[0] ? String(sorted[0].score || 0) : '0',
+                leaderLine: sorted[0] ? `1er : ${sorted[0].name} (${sorted[0].score || 0} pts)` : 'Lancez une partie dans UpDown',
+                playersLine: sorted.slice(0, 3).map((p) => `${p.name} ${p.score || 0}`).join(' · ') || 'Touchez pour ouvrir UpDown'
+            }).catch(() => {});
+        } catch (_) {}
+    }
+
     function saveGameState() {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
             checkExistingGameBanner();
+            syncUpDownNativeWidget();
         } catch (e) {
             console.error("Erreur lors de la sauvegarde :", e);
         }
@@ -197,6 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const savedState = localStorage.getItem(STORAGE_KEY);
             if (savedState) {
                 gameState = JSON.parse(savedState);
+                syncUpDownNativeWidget();
                 return true;
             }
         } catch (e) {
@@ -2303,4 +2332,31 @@ document.addEventListener('DOMContentLoaded', () => {
     generatePlayerNameInputs();
     checkExistingGameBanner();
     showScreen('setup-screen');
+});
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+        try {
+            const plugin = window.Capacitor?.Plugins?.DFWWidget;
+            if (!plugin?.updateWidget) return;
+            const raw = localStorage.getItem('escalierGameState_v2');
+            if (!raw) return;
+            const gs = JSON.parse(raw);
+            const players = Array.isArray(gs.players) ? gs.players : [];
+            const hasActive = players.length > 0 && gs.currentRound < gs.totalRounds;
+            const roundNum = hasActive ? (gs.currentRound + 1) : 1;
+            const cards = Array.isArray(gs.roundCardSequence) && gs.roundCardSequence[gs.currentRound] ? gs.roundCardSequence[gs.currentRound] : 1;
+            const sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
+            const phaseLabel = hasActive ? (gs.currentPhase === 'tricks' ? 'Plis' : 'Enchères') : 'Prêt';
+            plugin.updateWidget({
+                roundLabel: hasActive ? `Manche ${roundNum}/${gs.totalRounds}` : 'Aucune manche active',
+                roundShort: `R${roundNum}`,
+                phaseLabel: hasActive ? `${phaseLabel} · ${cards} cartes` : 'Prêt',
+                cardsCount: String(cards),
+                topScore: sorted[0] ? String(sorted[0].score || 0) : '0',
+                leaderLine: sorted[0] ? `1er : ${sorted[0].name} (${sorted[0].score || 0} pts)` : 'Lancez une partie dans UpDown',
+                playersLine: sorted.slice(0, 3).map((p) => `${p.name} ${p.score || 0}`).join(' · ') || 'Touchez pour ouvrir UpDown'
+            }).catch(() => {});
+        } catch (_) {}
+    }
 });

@@ -108,3 +108,43 @@ document.getElementById('btn-updown-appearance')?.addEventListener('click', () =
     });
   }
 });
+
+// Sync live UpDown game state to Android Home-Screen Widget & Nothing Glyph Toy
+function syncUpDownWidget() {
+  try {
+    const plugin = window.Capacitor?.Plugins?.DFWWidget;
+    if (!plugin?.updateWidget) return;
+    const roundEl = document.querySelector('#round-display, .round-indicator, [data-round]');
+    const trumpEl = document.querySelector('.trump-badge.active, #trump-display, [data-trump].active');
+    const trumpTxt = trumpEl?.textContent?.trim() || '';
+    let trumpCode = 'NT';
+    if (/♠|pique|spade/i.test(trumpTxt)) trumpCode = 'S';
+    else if (/♥|coeur|cœur|heart/i.test(trumpTxt)) trumpCode = 'H';
+    else if (/♦|carreau|diamond/i.test(trumpTxt)) trumpCode = 'D';
+    else if (/♣|trèfle|trefle|club/i.test(trumpTxt)) trumpCode = 'C';
+
+    const scores = Array.from(document.querySelectorAll('.player-card, .scoreboard-row'))
+      .map((el) => ({
+        name: el.querySelector('.player-name, h3, strong')?.textContent?.trim() || '',
+        score: parseInt(el.querySelector('.player-score, .score')?.textContent || '0', 10) || 0
+      }))
+      .filter((p) => p.name)
+      .sort((a, b) => b.score - a.score);
+
+    const roundLabel = roundEl?.textContent?.trim() || 'Partie en cours';
+    const roundNum = roundLabel.match(/\d+/)?.[0] || '1';
+    plugin.updateWidget({
+      roundLabel,
+      roundShort: 'R' + roundNum,
+      trumpLabel: trumpTxt ? `Atout : ${trumpTxt}` : 'Atout : Sans atout',
+      trumpCode,
+      topScore: scores[0] ? String(scores[0].score) : '0',
+      leaderLine: scores[0] ? `1er : ${scores[0].name} (${scores[0].score} pts)` : 'Aucune manche active',
+      playersLine: scores.slice(0, 3).map((p) => `${p.name} ${p.score}`).join(' · ') || 'Touchez pour ouvrir UpDown'
+    }).catch(() => {});
+  } catch (_) {}
+}
+setInterval(syncUpDownWidget, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') syncUpDownWidget();
+});
